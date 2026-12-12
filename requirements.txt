@@ -1,0 +1,4 @@
+pywebview
+requests
+pillow
+imageio-ffmpeg

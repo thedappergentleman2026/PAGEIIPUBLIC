@@ -1,0 +1,998 @@
+"""Composer: puts a post picture together from layers (your exact art, no AI drawing).
+
+A LAYOUT (app/layouts/*.json, or your own in user/workspace/Branding/Layouts) is a list of layers per size
+("4:5" = 1080x1350 feed, "9:16" = 1080x1920 Stories/Reels/TikTok/Shorts). Layer types:
+  image  a slot filled from your library: background, character, cover, crest, element, logo
+  text   a text box: font role (heading, accent, label, quote), largest size, colour, alignment
+  shade  a dark gradient so text stays readable
+  rect   a band or box of colour: optional rounded corners ("radius") and outline ("outline" width, "outline_color";
+         "fill": false for an outline only); "torn": top, bottom, left, right or all (comma-separated) gives it
+         torn-paper edges ("torn_depth" pixels), "grain": true a paper texture, "shadow": true a soft shadow
+  shape  a small drawn ornament: "shape" = stars (a row of "count"), tick, divider (line with a diamond), sparkle,
+         diamond, ring (an oval outline), book, crown, lock (line icons); "color"
+Images can also have "shape" (arch, circle, oval, rounded, torn), "fill" (colour behind the picture inside the shape) and a
+frame: "frame_color", "frame_width", "frame_gap" (the frame line sits that far outside the shape).
+Text can have "spacing" (extra space between letters, as a share of the font size, e.g. 0.15). Vertical text is a text
+box turned with "rot": 90 (reads top to bottom) or -90 (bottom to top).
+A DESIGN is one post: the layout, the picture chosen for each slot ("picks"), the words for each text slot ("texts")
+and the layers of each size (positions can be changed in the editor; pictures and words are shared by both sizes).
+
+Rules: characters and backgrounds always come from your library and are never redrawn. Images larger than
+HUGE_PIXELS are not used (too heavy for the laptop); make a smaller copy if you need one.
+"""
+import copy
+import hashlib
+import json
+import math
+import re
+from datetime import datetime
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+
+import db
+import spoilers
+
+Image.MAX_IMAGE_PIXELS = None
+LAYOUT_DIR = db.APP_DIR / "layouts"
+SIZES = {"4:5": (1080, 1350), "9:16": (1080, 1920)}
+HUGE_PIXELS = 60_000_000
+SOURCE_MAX = 2160                       # pictures are shrunk to this longest side once, then cached
+KINDS = {"background": ("Media", "Backgrounds"), "character": ("Media", "Characters"),
+         "cover": ("Media", "Book Covers"), "crest": ("Media", "Emblems"),
+         "element": ("Media", "Elements"), "logo": ("Branding", "Logo"), "author": ("Branding", "Author Photo")}
+LINE = 1.08                               # line height as a share of the font size
+SHAPES = ("arch", "circle", "oval", "rounded", "torn")      # picture shapes
+ORNAMENTS = ("stars", "tick", "divider", "sparkle", "diamond", "ring", "book", "crown", "lock", "play", "heart",
+             "flag", "drop", "cross")  # shape layers
+ROLES = ["heading", "accent", "label", "quote"]
+ROLE_FALLBACK = {"heading": "Cinzel.ttf", "accent": "EBGaramond.ttf", "label": "EBGaramond.ttf", "quote": "EBGaramond.ttf"}
+
+
+# ---------- layouts ----------
+def user_layout_dir(config):
+    return db.workspace_path(config) / "Branding" / "Layouts"
+
+
+def load_layouts(config):
+    """Starter layouts plus your own (yours replace a starter with the same id). Sorted by 'order', then name."""
+    out = {}
+    starter = Path(config.get("starter_layouts_dir") or LAYOUT_DIR)          # the tests use their own set
+    for folder, own in ((starter, False), (user_layout_dir(config), True)):
+        if not folder.is_dir():
+            continue
+        for f in sorted(folder.glob("*.json")):
+            try:
+                lay = json.loads(f.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                continue
+            if isinstance(lay, dict) and lay.get("id") and lay.get("sizes"):
+                lay["own"] = own
+                lay["file"] = f.name
+                out[lay["id"]] = lay
+    return sorted(out.values(), key=lambda l: (l.get("order", 999), l.get("name", "")))
+
+
+# ---------- Layouts tab: groups, favourites, previews ----------
+GROUPS = ("Characters", "Books and releases", "Quotes and excerpts", "Reader games", "Author life and updates",
+          "Events and dates", "Your layouts")
+
+
+def group_of(lay):
+    return lay.get("group") if lay.get("group") in GROUPS and not lay.get("own") else "Your layouts"
+
+
+def favourites_file(config):
+    return user_layout_dir(config) / "favourites.md"
+
+
+def load_favourites(config):
+    """Layout ids ticked as favourites (Branding/Layouts/favourites.md: one '- id' line each)."""
+    f = favourites_file(config)
+    if not f.is_file():
+        return []
+    ids = []
+    for ln in f.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*[-*]\s+([a-z0-9][a-z0-9-]*)", ln)
+        if m and m.group(1) not in ids:
+            ids.append(m.group(1))
+    return ids
+
+
+def save_favourites(config, ids):
+    names = {l["id"]: l.get("name", l["id"]) for l in load_layouts(config)}
+    keep = [i for i in dict.fromkeys(ids) if i in names]
+    f = favourites_file(config)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("---\ntype: favourites\nai: no\n---\n# Favourite layouts\n\nTicked in the Layouts tab. While any are "
+                 "listed, the AI only uses these layouts. One layout id per line.\n\n" +
+                 "".join(f"- {i}  ({names[i]})\n" for i in keep), encoding="utf-8")
+    return keep
+
+
+def layouts_for_ai(config):
+    """Every layout, or only the favourites once any are ticked (your choice, 11 Dec)."""
+    lays = load_layouts(config)
+    fav = set(load_favourites(config))
+    only = [l for l in lays if l["id"] in fav]
+    return only or lays
+
+
+def gallery_picks(conn, config):
+    """{kind: [picture paths]}: approved pictures to fill the previews (best first)."""
+    return {k: [r["rel_path"] for r in candidates(conn, config, k, "", limit=6)] for k in KINDS}
+
+
+def preview_design(layout, picks_by_kind):
+    """A design of the layout filled with the author's pictures: the n-th slot of a kind gets the n-th picture."""
+    seen, picks = {}, {}
+    for slot, v in slots(layout).items():
+        if v["type"] != "image":
+            continue
+        ids = picks_by_kind.get(v["kind"]) or []
+        n = seen.get(v["kind"], 0)
+        seen[v["kind"]] = n + 1
+        if ids:
+            picks[slot] = ids[n % len(ids)]
+    return new_design(layout, picks)
+
+
+def preview_jpeg(config, layout, picks_by_kind, size="4:5", width=240):
+    """A small JPEG of the layout (bytes). Kept in user/cache/layouts and made again when the layout, the pictures
+    or the fonts change."""
+    design = preview_design(layout, picks_by_kind)
+    ws = db.workspace_path(config)
+    stamp = []
+    for rel in sorted(set(design["picks"].values())):
+        p = ws / rel
+        stamp.append(f"{rel}:{p.stat().st_mtime if p.is_file() else 0}")
+    for r, f in sorted(font_files(config).items()):
+        stamp.append(f"{r}:{f}:{f.stat().st_mtime if f.is_file() else 0}")
+    key = hashlib.sha1(json.dumps([layout["sizes"].get(size), design["picks"], design["texts"], stamp, size, width],
+                                  sort_keys=True, default=str).encode()).hexdigest()[:20]
+    folder = db.user_path(config, "cache/layouts")
+    cached = folder / f"{layout['id']}-{size.replace(':', 'x')}-{key}.jpg"
+    if cached.is_file():
+        return cached.read_bytes()
+    lay = layout["sizes"][size]
+    im = render(config, design, size, max(0.05, min(1.0, width / lay["w"]))).convert("RGB")
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob(f"{layout['id']}-{size.replace(':', 'x')}-*.jpg"):
+        old.unlink()
+    im.save(cached, format="JPEG", quality=82)
+    return cached.read_bytes()
+
+
+def get_layout(config, layout_id):
+    for lay in load_layouts(config):
+        if lay["id"] == layout_id:
+            return lay
+    raise ValueError(f"Unknown layout: {layout_id}")
+
+
+def slots(layout):
+    """{slot: {"type", "kind", "label", "hint", "sample", "max_chars"}} across all sizes of a layout."""
+    out = {}
+    for size in layout["sizes"].values():
+        for l in size["layers"]:
+            if l.get("slot") and l["slot"] not in out:
+                out[l["slot"]] = {k: l.get(k) for k in ("type", "kind", "label", "hint", "sample", "max_chars")}
+    return out
+
+
+# ---------- fonts ----------
+def font_files(config):
+    """{role: path}. Read from the 'Use' column of Branding/Fonts/fonts.md; missing roles use the app's own fonts."""
+    folder = db.workspace_path(config) / "Branding" / "Fonts"
+    roles = {}
+    md = folder / "fonts.md"
+    if md.is_file():
+        for line in spoilers.strip_drafts(md.read_text(encoding="utf-8")).splitlines():   # drafts: not used yet
+            if not line.strip().startswith("|"):
+                continue
+            cells = [c.strip().strip("*`") for c in line.strip().strip("|").split("|")]
+            role = next((c.lower() for c in cells[1:] if c.lower() in ROLES), None)
+            path = _font_named(folder, cells[0]) if cells and role else None
+            if path and role not in roles:
+                roles[role] = path
+    for r in ROLES:
+        roles.setdefault(r, db.APP_DIR / "fonts" / ROLE_FALLBACK[r])
+    return roles
+
+
+def _font_named(folder, name):
+    """A font file in the folder: by exact file name, or by font name ('Pirata One' finds PirataOne-Regular.ttf;
+    the Regular one is preferred)."""
+    if not name:
+        return None
+    if name.lower().endswith((".ttf", ".otf")):
+        return folder / name if (folder / name).is_file() else None
+    key = re.sub(r"[^a-z0-9]", "", name.lower())
+    if not key or not folder.is_dir():
+        return None
+    found = [f for f in folder.iterdir() if f.suffix.lower() in (".ttf", ".otf")
+             and re.sub(r"[^a-z0-9]", "", f.stem.lower()).startswith(key)]
+    found.sort(key=lambda f: (0 if "regular" in f.stem.lower() else 1, len(f.stem)))
+    return found[0] if found else None
+
+
+_font_cache = {}
+
+
+def _font(path, size):
+    key = (str(path), int(size))
+    if key not in _font_cache:
+        _font_cache[key] = ImageFont.truetype(str(path), max(6, int(size)))
+    return _font_cache[key]
+
+
+# ---------- pictures ----------
+def is_cutout(path):
+    """True if the picture has see-through edges (a cut-out), checked on a small copy."""
+    try:
+        im = Image.open(path)
+        if im.size[0] * im.size[1] > HUGE_PIXELS or "A" not in im.getbands() and "transparency" not in im.info:
+            return False
+        im.thumbnail((200, 200))
+        a = im.convert("RGBA").getchannel("A")
+        w, h = a.size
+        edge = [a.getpixel((x, 0)) for x in range(w)] + [a.getpixel((0, y)) for y in range(h)] + \
+               [a.getpixel((w - 1, y)) for y in range(h)]
+        return sum(1 for v in edge if v < 20) > len(edge) * 0.3
+    except OSError:
+        return False
+
+
+def _source(config, rel, max_side=SOURCE_MAX):
+    """The picture as RGBA, shrunk to max_side and cached in .app_data/composer (decoded only once)."""
+    ws = db.workspace_path(config).resolve()
+    p = (ws / str(rel)).resolve()
+    if ws not in p.parents or ".app_data" in p.relative_to(ws).parts:
+        raise ValueError("Picture is outside the workspace")
+    st = p.stat()
+    key = hashlib.md5(f"{rel}{st.st_mtime_ns}{st.st_size}{max_side}".encode()).hexdigest()
+    cache = db.app_data_path(config) / "composer"
+    cache.mkdir(parents=True, exist_ok=True)
+    f = cache / f"{key}.png"
+    if f.exists():
+        return Image.open(f).convert("RGBA")
+    im = Image.open(p)
+    if im.size[0] * im.size[1] > HUGE_PIXELS:
+        raise ValueError(f"{p.name} is too large to use ({im.size[0]}x{im.size[1]}). Save a smaller copy.")
+    if im.mode == "P":
+        im = im.convert("RGBA")
+    im.thumbnail((max_side, max_side), Image.LANCZOS)
+    im = im.convert("RGBA")
+    im.save(f)
+    return im
+
+
+def candidates(conn, config, kind, idea="", limit=8):
+    """Approved pictures for a slot kind, best keyword matches for the idea first. Characters must be cut-outs."""
+    import search
+    area, cat = KINDS[kind]
+    rows = [dict(r) for r in conn.execute(
+        "SELECT id, rel_path, filename, subpath, description, width, height FROM assets "
+        "WHERE kind='image' AND status='approved' AND area=? AND category=? ORDER BY rel_path", (area, cat))]
+    rows = [r for r in rows if (r["width"] or 0) * (r["height"] or 0) <= HUGE_PIXELS]
+    if kind == "character":
+        ws = db.workspace_path(config)
+        rows = [r for r in rows if is_cutout(ws / r["rel_path"])]
+    order = {}
+    if idea:
+        for i, r in enumerate(search.search_assets(conn, idea, limit=200)):
+            order.setdefault(r["id"], i)
+    rows.sort(key=lambda r: (order.get(r["id"], 10_000), r["rel_path"]))
+    return rows[:limit]
+
+
+# ---------- designs ----------
+def new_design(layout, picks=None, texts=None):
+    """A design from a layout: pictures and words by slot (missing words use the layout's sample text)."""
+    sl = slots(layout)
+    t = {k: v["sample"] or "" for k, v in sl.items() if v["type"] == "text"}
+    t.update({k: str(v) for k, v in (texts or {}).items() if k in t})
+    p = {k: v for k, v in (picks or {}).items() if k in sl and sl[k]["type"] == "image" and v}
+    return {"layout": layout["id"], "layout_name": layout.get("name", layout["id"]), "picks": p, "texts": t,
+            "sizes": {s: copy.deepcopy(v) for s, v in layout["sizes"].items()}}
+
+
+def switch_layout(design, layout):
+    """Same pictures and words, new layout: slots with the same name keep their content."""
+    return new_design(layout, design.get("picks"), design.get("texts"))
+
+
+def _shade(style, strength, w, h):
+    a = int(255 * max(0.0, min(1.0, float(strength))))
+    if style == "full":
+        return Image.new("RGBA", (w, h), (0, 0, 0, a))
+    if style == "left":
+        g = Image.linear_gradient("L").rotate(90, expand=True).resize((w, h))      # white left -> black right
+    elif style == "top":
+        g = ImageOps.invert(Image.linear_gradient("L")).resize((w, h))
+    else:                                                                         # topbottom
+        top = ImageOps.invert(Image.linear_gradient("L")).resize((w, h // 2))
+        g = Image.new("L", (w, h))
+        g.paste(top, (0, 0))
+        g.paste(top.transpose(Image.FLIP_TOP_BOTTOM), (0, h - h // 2))
+    mask = g.point(lambda v: int(v * a / 255))
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    out.putalpha(mask)
+    return out
+
+
+def _place_image(src, layer, s):
+    """Applies crop, flip, brightness, contrast, fit, rotation and opacity. Returns (image, x, y) at scale s."""
+    im = src
+    c = layer.get("crop") or [0, 0, 0, 0]
+    if any(c):
+        W, H = im.size
+        l, t, r, b = [max(0.0, min(0.95, float(v))) for v in c]
+        box = (int(W * l), int(H * t), max(int(W * l) + 1, int(W * (1 - r))), max(int(H * t) + 1, int(H * (1 - b))))
+        im = im.crop(box)
+    if layer.get("flip"):
+        im = ImageOps.mirror(im)
+    if layer.get("flipv"):
+        im = ImageOps.flip(im)
+    if float(layer.get("brightness", 1)) != 1 or float(layer.get("contrast", 1)) != 1:
+        alpha = im.getchannel("A")
+        rgb = im.convert("RGB")
+        rgb = ImageEnhance.Brightness(rgb).enhance(float(layer.get("brightness", 1)))
+        rgb = ImageEnhance.Contrast(rgb).enhance(float(layer.get("contrast", 1)))
+        im = rgb.convert("RGBA")
+        im.putalpha(alpha)
+    bw, bh = max(1, int(layer["w"] * s)), max(1, int((layer["h"] or layer["w"]) * s))
+    fit = layer.get("fit", "contain")
+    if fit == "stretch":
+        im = im.resize((bw, bh), Image.LANCZOS)
+        ox, oy = 0, 0
+    elif fit == "cover":
+        im = ImageOps.fit(im, (bw, bh), Image.LANCZOS)
+        ox, oy = 0, 0
+    else:
+        k = min(bw / im.width, bh / im.height)
+        im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+        al = layer.get("align", "center")
+        ox = 0 if "left" in al else bw - im.width if "right" in al else (bw - im.width) // 2
+        oy = 0 if "top" in al else bh - im.height if "bottom" in al else (bh - im.height) // 2
+    op = float(layer.get("opacity", 1))
+    if op < 1:
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * max(0.0, op))))
+    x, y = int(layer["x"] * s) + ox, int(layer["y"] * s) + oy
+    rot = float(layer.get("rot", 0) or 0)
+    if rot:
+        cx, cy = x + im.width / 2, y + im.height / 2
+        im = im.rotate(-rot, resample=Image.BICUBIC, expand=True)
+        x, y = int(cx - im.width / 2), int(cy - im.height / 2)
+    return im, x, y
+
+
+def _tlen(draw, text, font, spacing=0.0):
+    """Width of a line of text, with extra letter spacing (share of the font size)."""
+    return draw.textlength(text, font=font) + (spacing * font.size * (len(text) - 1) if spacing and text else 0)
+
+
+def _wrap(draw, text, font, width, spacing=0.0):
+    lines = []
+    for para in text.split("\n"):
+        words, cur = para.split(), ""
+        for w in words:
+            t = (cur + " " + w).strip()
+            if _tlen(draw, t, font, spacing) <= width or not cur:
+                cur = t
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+    return lines
+
+
+def fit_text(text, font_path, size, w, h, spacing=0.0):
+    """Largest font size (up to size) where the wrapped text fits w x h. Returns (size, lines, line_height)."""
+    d = ImageDraw.Draw(Image.new("L", (1, 1)))
+    size = int(size)
+    while True:
+        f = _font(font_path, size)
+        lines = _wrap(d, text, f, w, spacing)
+        lh = int(size * LINE)
+        widest = max([_tlen(d, l, f, spacing) for l in lines] or [0])
+        if (lh * (len(lines) - 1) + size <= h and widest <= w) or size <= 8:
+            return size, lines, lh
+        size = int(size * 0.93)
+
+
+def _draw_text(canvas, layer, text, fonts, s):
+    if not text.strip():
+        return
+    if layer.get("upper"):
+        text = text.upper()
+    x, y, w, h = layer["x"] * s, layer["y"] * s, layer["w"] * s, layer["h"] * s
+    fpath = fonts.get(layer.get("font", "heading"), fonts["heading"])
+    sp = float(layer.get("spacing", 0) or 0)
+    size, lines, lh = fit_text(text, fpath, layer.get("size", 60) * s, w, h, sp)
+    f = _font(fpath, size)
+    block = lh * (len(lines) - 1) + size
+    va = layer.get("valign", "top")
+    top = y if va == "top" else y + h - block if va == "bottom" else y + (h - block) / 2
+    pad = int(max(10, size * 0.4))
+    tw, th = int(w + 2 * pad), int(block + 2 * pad)
+    tl = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tl)
+    col = layer.get("color", "#F3F1EC")
+    al = layer.get("align", "left")
+    left = layer.get("_reveal")              # videos: show only this many letters (spaces not counted); layout stays put
+    for i, line in enumerate(lines):
+        lw = _tlen(d, line, f, sp)
+        lx = pad if al == "left" else pad + w - lw if al == "right" else pad + (w - lw) / 2
+        if left is not None:
+            if left <= 0:
+                break
+            shown = []
+            for ch in line:
+                if left <= 0:
+                    break
+                shown.append(ch)
+                left -= 0 if ch.isspace() else 1
+            line = "".join(shown)
+        if sp:
+            cx = lx
+            for ch in line:
+                d.text((cx, pad + i * lh + size * 0.86), ch, font=f, fill=col, anchor="ls")
+                cx += d.textlength(ch, font=f) + sp * size
+        else:
+            d.text((lx, pad + i * lh + size * 0.86), line, font=f, fill=col, anchor="ls")
+    if layer.get("shadow", True):
+        off = max(1, int(size * 0.04))
+        sh = Image.new("RGBA", tl.size, (0, 0, 0, 0))
+        sh.putalpha(tl.getchannel("A").point(lambda v: int(v * 0.85)))
+        sh = sh.filter(ImageFilter.GaussianBlur(max(2, size * 0.07)))
+        base = Image.new("RGBA", tl.size, (0, 0, 0, 0))
+        if off * 2 < tl.height and off < tl.width:
+            base.alpha_composite(sh.crop((0, 0, tl.width - off, tl.height - off * 2)), (off, off * 2))
+        tl = Image.alpha_composite(base, tl)
+    op = float(layer.get("opacity", 1))
+    if op < 1:
+        tl.putalpha(tl.getchannel("A").point(lambda v: int(v * max(0.0, op))))
+    px, py = int(x - pad), int(top - pad)
+    rot = float(layer.get("rot", 0) or 0)
+    if rot:
+        cx, cy = px + tl.width / 2, py + tl.height / 2
+        tl = tl.rotate(-rot, resample=Image.BICUBIC, expand=True)
+        px, py = int(cx - tl.width / 2), int(cy - tl.height / 2)
+    canvas.alpha_composite(tl, (px, py)) if px >= 0 and py >= 0 else _paste(canvas, tl, px, py)
+
+
+def _torn_mask(w, h, edges="all", depth=14, seed=0, k=2):
+    """A mask (L) of a rectangle whose chosen edges are ragged like torn paper. edges: 'all' or names joined by commas."""
+    import random
+    rnd = random.Random(seed)
+    want = {"top", "bottom", "left", "right"} if edges in ("all", True) else set(str(edges).replace(" ", "").split(","))
+    W, H, d = max(1, w * k), max(1, h * k), max(1.0, float(depth) * k)
+    step = max(3 * k, int(6 * k))
+
+    def side(n, torn):
+        out, last = [], d * 0.5
+        for i in range(n + 1):
+            last = max(0.0, min(d, last + rnd.uniform(-d * 0.5, d * 0.5))) if torn else 0.0
+            out.append(last)
+        return out
+    pts = []
+    nx, ny = max(2, W // step), max(2, H // step)
+    for i, j in enumerate(side(nx, "top" in want)):
+        pts.append((W * i / nx, j))
+    for i, j in enumerate(side(ny, "right" in want)):
+        pts.append((W - 1 - j, H * i / ny))
+    for i, j in enumerate(side(nx, "bottom" in want)):
+        pts.append((W * (1 - i / nx), H - 1 - j))
+    for i, j in enumerate(side(ny, "left" in want)):
+        pts.append((j, H * (1 - i / ny)))
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).polygon(pts, fill=255)
+    return m.resize((max(1, w), max(1, h)), Image.LANCZOS) if k > 1 else m
+
+
+def _grain(im, seed=0):
+    """A faint paper texture over a picture's visible part."""
+    import random
+    rnd = random.Random(seed)
+    sw, sh = max(2, im.width // 3), max(2, im.height // 3)
+    noise = Image.new("L", (sw, sh))
+    noise.putdata([rnd.randint(0, 255) for _ in range(sw * sh)])
+    noise = noise.resize(im.size, Image.BILINEAR)
+    dark = Image.new("RGBA", im.size, (60, 40, 30, 0))
+    dark.putalpha(ImageChops.multiply(noise.point(lambda v: v * 22 // 255), im.getchannel("A")))
+    return Image.alpha_composite(im, dark)
+
+
+def _shape_mask(shape, w, h, k=4):
+    """A smooth mask (L) of a picture shape, drawn 4x larger then shrunk for clean edges."""
+    if shape == "torn":
+        return _torn_mask(w, h, "all", max(6, min(w, h) * 0.04), seed=w * 7 + h)
+    W, H = max(1, w * k), max(1, h * k)
+    m = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(m)
+    if shape == "arch":
+        r = W / 2
+        d.ellipse((0, 0, W - 1, min(H, W) - 1), fill=255)
+        d.rectangle((0, r, W - 1, H - 1), fill=255)
+    elif shape in ("circle", "oval"):
+        if shape == "circle":
+            side = min(W, H)
+            d.ellipse(((W - side) / 2, (H - side) / 2, (W + side) / 2 - 1, (H + side) / 2 - 1), fill=255)
+        else:
+            d.ellipse((0, 0, W - 1, H - 1), fill=255)
+    else:                                                                   # rounded
+        d.rounded_rectangle((0, 0, W - 1, H - 1), radius=min(W, H) * 0.08, fill=255)
+    return m.resize((max(1, w), max(1, h)), Image.LANCZOS)
+
+
+def _shape_outline(shape, w, h, width, color, k=4):
+    """The outline of a picture shape (RGBA, w x h), lines width pixels thick, drawn on the inside edge."""
+    if shape == "torn":                                     # torn paper has no frame line
+        return Image.new("RGBA", (max(1, w), max(1, h)), (0, 0, 0, 0))
+    W, H, lw = max(1, w * k), max(1, h * k), max(1, int(width * k))
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    if shape == "arch":
+        r = W / 2
+        d.arc((lw / 2, lw / 2, W - lw / 2, min(H, W) - lw / 2), 180, 360, fill=color, width=lw)
+        d.line((lw / 2, r, lw / 2, H - lw / 2), fill=color, width=lw)
+        d.line((W - lw / 2, r, W - lw / 2, H - lw / 2), fill=color, width=lw)
+        d.line((0, H - lw / 2, W, H - lw / 2), fill=color, width=lw)
+    elif shape == "circle":
+        side = min(W, H)
+        d.ellipse(((W - side) / 2, (H - side) / 2, (W + side) / 2 - 1, (H + side) / 2 - 1), outline=color, width=lw)
+    elif shape == "oval":
+        d.ellipse((0, 0, W - 1, H - 1), outline=color, width=lw)
+    else:
+        d.rounded_rectangle((0, 0, W - 1, H - 1), radius=min(W, H) * 0.08, outline=color, width=lw)
+    return im.resize((max(1, w), max(1, h)), Image.LANCZOS)
+
+
+def _shaped(canvas, layer, im, x, y, s, fill_only=False):
+    """Draws a picture cut to its layer's shape (arch, circle, oval, rounded) with optional fill and frame."""
+    bx, by = int(layer["x"] * s), int(layer["y"] * s)
+    bw, bh = max(1, int(layer["w"] * s)), max(1, int((layer["h"] or layer["w"]) * s))
+    shape = layer.get("shape")
+    tile = Image.new("RGBA", (bw, bh), layer.get("fill") or (0, 0, 0, 0))
+    if im is not None:
+        _paste(tile, im, x - bx, y - by)
+    if shape in SHAPES:
+        a = ImageChops.multiply(tile.getchannel("A"), _shape_mask(shape, bw, bh))
+        tile.putalpha(a)
+    _paste(canvas, tile, bx, by)
+    fw = float(layer.get("frame_width", 0) or 0) * s
+    if fw > 0:
+        gap = int(float(layer.get("frame_gap", 0) or 0) * s)
+        fr = _shape_outline(shape if shape in SHAPES else "rect", bw + 2 * gap, bh + 2 * gap, fw,
+                            layer.get("frame_color", "#C9B48A"))
+        _paste(canvas, fr, bx - gap, by - gap)
+
+
+def _shape_shadow(canvas, layer, s):
+    """A soft drop shadow under a shaped picture."""
+    bw, bh = max(1, int(layer["w"] * s)), max(1, int((layer["h"] or layer["w"]) * s))
+    pad = max(4, int(40 * s))
+    shape = layer.get("shape")
+    m = Image.new("L", (bw + 2 * pad, bh + 2 * pad), 0)
+    m.paste(_shape_mask(shape, bw, bh) if shape in SHAPES else Image.new("L", (bw, bh), 255), (pad, pad))
+    sh = Image.new("RGBA", m.size, (0, 0, 0, 0))
+    sh.putalpha(m.point(lambda v: v * 6 // 10).filter(ImageFilter.GaussianBlur(max(2, int(18 * s)))))
+    _paste(canvas, sh, int(layer["x"] * s) - pad + int(8 * s), int(layer["y"] * s) - pad + int(22 * s))
+
+
+def _rect(layer, s):
+    """A rect layer as a picture: fill, rounded corners, outline."""
+    w, h = max(1, int(layer["w"] * s)), max(1, int(layer["h"] * s))
+    k = 4 if layer.get("radius") or layer.get("outline") else 1
+    im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    r = float(layer.get("radius", 0) or 0) * s * k
+    ow = int(float(layer.get("outline", 0) or 0) * s * k)
+    fill = layer.get("color", "#5B6B7C") if layer.get("fill", True) else None
+    oc = layer.get("outline_color", layer.get("color", "#C9B48A")) if ow else None
+    box = (0, 0, w * k - 1, h * k - 1)
+    if r:
+        d.rounded_rectangle(box, radius=min(r, min(w, h) * k / 2), fill=fill, outline=oc, width=ow)
+    else:
+        d.rectangle(box, fill=fill, outline=oc, width=ow)
+    if k > 1:
+        im = im.resize((w, h), Image.LANCZOS)
+    seed = int(layer.get("seed", int(layer["x"]) * 31 + int(layer["y"]) * 17 + int(layer["w"])))
+    if layer.get("torn"):
+        im.putalpha(ImageChops.multiply(im.getchannel("A"), _torn_mask(w, h, layer["torn"],
+                                                                        float(layer.get("torn_depth", 22)) * s, seed)))
+    if layer.get("grain"):
+        im = _grain(im, seed)
+    if float(layer.get("opacity", 1)) < 1:
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * float(layer.get("opacity", 1)))))
+    return im
+
+
+def _star(d, cx, cy, r, color, points=5, inner=0.45, rot=-90):
+    pts = []
+    for i in range(points * 2):
+        rr = r if i % 2 == 0 else r * inner
+        a = math.radians(rot + i * 180 / points)
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    d.polygon(pts, fill=color)
+
+
+def _ornament(layer, s):
+    """A shape layer as a picture (RGBA, its box size)."""
+    w, h = max(1, int(layer["w"] * s)), max(1, int(layer["h"] * s))
+    k = 4
+    im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    W, H = w * k, h * k
+    col = layer.get("color", "#C9B48A")
+    kind = layer.get("shape", "divider")
+    if kind == "stars":
+        n = max(1, int(layer.get("count", 5)))
+        r = min(H / 2, W / (2 * n) * 0.92)
+        for i in range(n):
+            _star(d, W / n * (i + 0.5), H / 2, r, col)
+    elif kind == "tick":
+        lw = max(2, int(min(W, H) * 0.14))
+        d.line((W * 0.1, H * 0.55, W * 0.4, H * 0.85, W * 0.92, H * 0.15), fill=col, width=lw, joint="curve")
+    elif kind == "sparkle":
+        _star(d, W / 2, H / 2, min(W, H) / 2, col, points=4, inner=0.22)
+    elif kind == "diamond":
+        d.polygon([(W / 2, 0), (W, H / 2), (W / 2, H), (0, H / 2)], fill=col)
+    elif kind in ("ring", "book", "crown", "lock"):
+        lw = max(2, int(min(W, H) * 0.06))
+        m = lw
+        if kind == "ring":
+            d.ellipse((m, m, W - m, H - m), outline=col, width=lw)
+        elif kind == "book":                                                # an open book, line drawing
+            cx, top, bot = W / 2, H * 0.22, H * 0.82
+            for side in (-1, 1):
+                outer = cx + side * (W / 2 - m)
+                d.line([(cx, top + H * 0.06), (cx + side * W * 0.18, top - H * 0.02), (outer, top),
+                        (outer, bot - H * 0.04), (cx + side * W * 0.18, bot - H * 0.1), (cx, bot)], fill=col,
+                       width=lw, joint="curve")
+                for k in range(1, 4):
+                    yy = top + (bot - top) * k / 4.5
+                    d.line([(cx + side * W * 0.08, yy + H * 0.02), (cx + side * (W / 2 - m * 3), yy - H * 0.02)],
+                           fill=col, width=max(1, lw // 2))
+            d.line([(cx, top + H * 0.06), (cx, bot)], fill=col, width=lw)
+        elif kind == "crown":
+            base, tip = H * 0.78, H * 0.22
+            pts = [(m, tip + H * 0.1), (W * 0.27, H * 0.5), (W / 2, tip), (W * 0.73, H * 0.5), (W - m, tip + H * 0.1),
+                   (W - m * 2, base), (m * 2, base)]
+            d.polygon(pts, outline=col, width=lw)
+            d.line([(m * 2, base + H * 0.08), (W - m * 2, base + H * 0.08)], fill=col, width=lw)
+            r = lw * 1.3
+            for x, y in ((m, tip + H * 0.1), (W / 2, tip), (W - m, tip + H * 0.1)):
+                d.ellipse((x - r, y - r * 2, x + r, y), fill=col)
+        else:                                                               # lock
+            bx0, by0, bx1, by1 = W * 0.18, H * 0.42, W * 0.82, H - m
+            d.rounded_rectangle((bx0, by0, bx1, by1), radius=W * 0.08, outline=col, width=lw)
+            d.arc((W * 0.3, H * 0.08, W * 0.7, H * 0.62), 180, 360, fill=col, width=lw)
+            d.line([(W * 0.3, H * 0.35), (W * 0.3, by0)], fill=col, width=lw)
+            d.line([(W * 0.7, H * 0.35), (W * 0.7, by0)], fill=col, width=lw)
+            r = W * 0.06
+            d.ellipse((W / 2 - r, H * 0.6 - r, W / 2 + r, H * 0.6 + r), fill=col)
+            d.polygon([(W / 2 - r * 0.6, H * 0.6), (W / 2 + r * 0.6, H * 0.6), (W / 2 + r * 0.3, H * 0.78),
+                       (W / 2 - r * 0.3, H * 0.78)], fill=col)
+    elif kind == "play":                                                    # a play triangle pointing right
+        d.polygon([(W * 0.12, H * 0.06), (W * 0.92, H / 2), (W * 0.12, H * 0.94)], fill=col)
+    elif kind == "heart":
+        r = min(W * 0.26, H * 0.27)
+        cy = H * 0.06 + r
+        cl, cr = W / 2 - r * 0.72, W / 2 + r * 0.72
+        d.ellipse((cl - r, cy - r, cl + r, cy + r), fill=col)
+        d.ellipse((cr - r, cy - r, cr + r, cy + r), fill=col)
+        d.polygon([(cl - r * 0.87, cy + r * 0.5), (cl, cy), (W / 2, cy - r * 0.3), (cr, cy), (cr + r * 0.87, cy + r * 0.5),
+                   (W / 2, H * 0.95)], fill=col)
+    elif kind == "flag":                                                    # a pole with a waving flag
+        lw = max(2, int(min(W, H) * 0.08))
+        d.line([(W * 0.18, H * 0.05), (W * 0.18, H * 0.97)], fill=col, width=lw)
+        d.polygon([(W * 0.18, H * 0.07), (W * 0.55, H * 0.16), (W * 0.92, H * 0.1), (W * 0.8, H * 0.32),
+                   (W * 0.92, H * 0.55), (W * 0.55, H * 0.6), (W * 0.18, H * 0.52)], fill=col)
+    elif kind == "drop":                                                    # a blood drop
+        r = min(W * 0.42, H * 0.3)
+        cy = H - r - H * 0.04
+        dist = cy - H * 0.03
+        be = math.acos(r / dist)
+        d.ellipse((W / 2 - r, cy - r, W / 2 + r, cy + r), fill=col)
+        d.polygon([(W / 2, H * 0.03), (W / 2 + r * math.sin(be), cy - r * math.cos(be)),
+                   (W / 2 - r * math.sin(be), cy - r * math.cos(be))], fill=col)
+    elif kind == "cross":                                                   # an X
+        lw = max(2, int(min(W, H) * 0.16))
+        m = lw * 0.75
+        d.line([(m, m), (W - m, H - m)], fill=col, width=lw)
+        d.line([(W - m, m), (m, H - m)], fill=col, width=lw)
+    else:                                                                   # divider: line, diamond in the middle
+        lw = max(2, int(H * 0.12))
+        dm = H * 0.5
+        d.line((0, H / 2, W / 2 - dm * 1.6, H / 2), fill=col, width=lw)
+        d.line((W / 2 + dm * 1.6, H / 2, W, H / 2), fill=col, width=lw)
+        d.polygon([(W / 2, H / 2 - dm), (W / 2 + dm, H / 2), (W / 2, H / 2 + dm), (W / 2 - dm, H / 2)], fill=col)
+    im = im.resize((w, h), Image.LANCZOS)
+    if float(layer.get("opacity", 1)) < 1:
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * float(layer.get("opacity", 1)))))
+    rot = float(layer.get("rot", 0) or 0)
+    return im.rotate(-rot, resample=Image.BICUBIC, expand=True) if rot else im
+
+
+def _paste(canvas, im, x, y):
+    """alpha_composite that allows positions off the canvas."""
+    l, t = max(0, -x), max(0, -y)
+    r, b = min(im.width, canvas.width - x), min(im.height, canvas.height - y)
+    if r <= l or b <= t:
+        return
+    canvas.alpha_composite(im.crop((l, t, r, b)), (x + l, y + t))
+
+
+def layer_content(design, layer):
+    """The picture path or the words a layer shows: its own (added layers) or its slot's."""
+    if layer["type"] == "image":
+        return layer.get("src") or design.get("picks", {}).get(layer.get("slot", ""), "")
+    if layer["type"] == "text":
+        if "text" in layer:
+            return layer["text"]
+        return design.get("texts", {}).get(layer.get("slot", ""), "")
+    return ""
+
+
+def render(config, design, size="4:5", scale=1.0, skip=None, only=None, transparent=False, overrides=None):
+    """The post picture (RGB) for one size. scale < 1 for a quick preview. skip: layer indexes to leave out.
+    For the video maker: only = layer indexes to draw, transparent = see-through canvas (returns RGBA),
+    overrides = {index: layer dict} to draw a layer with changed settings (moved, faded)."""
+    lay = design["sizes"][size]
+    W, H = lay["w"], lay["h"]
+    s = float(scale)
+    canvas = Image.new("RGBA", (max(1, int(W * s)), max(1, int(H * s))), (0, 0, 0, 0) if transparent else (13, 13, 13, 255))
+    fonts = font_files(config)
+    max_side = SOURCE_MAX if s >= 0.75 else 1080
+    for i, layer in enumerate(lay["layers"]):
+        if skip and i in skip or only is not None and i not in only:
+            continue
+        layer = (overrides or {}).get(i, layer)
+        if layer.get("hidden"):
+            continue
+        t = layer["type"]
+        if t == "shade":
+            canvas.alpha_composite(_shade(layer.get("style", "full"), layer.get("strength", 0.6), canvas.width, canvas.height))
+        elif t == "rect":
+            im = _rect(layer, s)
+            rot = float(layer.get("rot", 0) or 0)
+            x, y = int(layer["x"] * s), int(layer["y"] * s)
+            if rot:
+                cx, cy = x + im.width / 2, y + im.height / 2
+                im = im.rotate(-rot, resample=Image.BICUBIC, expand=True)
+                x, y = int(cx - im.width / 2), int(cy - im.height / 2)
+            if layer.get("shadow"):
+                pad = max(4, int(30 * s))
+                sh = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+                a = Image.new("L", sh.size, 0)
+                a.paste(im.getchannel("A").point(lambda v: v * 6 // 10), (pad, pad))
+                sh.putalpha(a.filter(ImageFilter.GaussianBlur(max(2, int(12 * s)))))
+                _paste(canvas, sh, x - pad + int(6 * s), y - pad + int(14 * s))
+            _paste(canvas, im, x, y)
+        elif t == "shape":
+            im = _ornament(layer, s)
+            _paste(canvas, im, int((layer["x"] + layer["w"] / 2) * s - im.width / 2),
+                   int((layer["y"] + layer["h"] / 2) * s - im.height / 2))
+        elif t == "image":
+            rel = layer_content(design, layer)
+            framed = layer.get("shape") in SHAPES or layer.get("fill") or layer.get("frame_width")
+            src = None
+            if rel:
+                try:
+                    src = _source(config, rel, max_side)
+                except (OSError, ValueError):
+                    src = None
+            if src is None:
+                if framed:                                   # an empty frame still shows its fill and frame line
+                    _shaped(canvas, layer, None, 0, 0, s)
+                continue
+            im, x, y = _place_image(src, layer, s)
+            if framed:
+                if layer.get("shadow"):
+                    _shape_shadow(canvas, layer, s)
+                _shaped(canvas, layer, im, x, y, s)
+                continue
+            if layer.get("shadow"):
+                sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+                sh.putalpha(im.getchannel("A").point(lambda v: int(v * 0.7)))
+                sh = sh.filter(ImageFilter.GaussianBlur(max(2, int(18 * s))))
+                _paste(canvas, sh, x + int(8 * s), y + int(22 * s))
+            _paste(canvas, im, x, y)
+        elif t == "text":
+            _draw_text(canvas, layer, layer_content(design, layer), fonts, s)
+    return canvas if transparent else canvas.convert("RGB")
+
+
+def boxes(design, size="4:5"):
+    """Where each layer sits (canvas pixels) so the editor can draw handles."""
+    out = []
+    lay = design["sizes"][size]
+    for i, l in enumerate(lay["layers"]):
+        if l["type"] in ("image", "text", "rect", "shape"):
+            out.append({"i": i, "type": l["type"], "x": l["x"], "y": l["y"], "w": l["w"], "h": l["h"] or l["w"],
+                        "rot": l.get("rot", 0), "label": l.get("label") or l.get("slot") or l["type"]})
+        else:
+            out.append({"i": i, "type": l["type"], "x": 0, "y": 0, "w": lay["w"], "h": lay["h"], "rot": 0,
+                        "label": "Dark shade"})
+    return out
+
+
+# ---------- saving ----------
+def _safe_name(s):
+    return re.sub(r"[^A-Za-z0-9 _-]", "", s or "")[:50].strip() or "Post"
+
+
+def save_design(config, design, title=""):
+    """Writes Output/Composed/<date time> <title>/ with post-4x5.png, post-9x16.png and design.json.
+    Returns {"folder", "images": {size: rel}}."""
+    ws = db.workspace_path(config)
+    base = ws / "Output" / "Composed"
+    name = f"{datetime.now():%Y-%m-%d %H%M%S} {_safe_name(title or design.get('layout_name'))}"
+    folder, n = base / name, 2
+    while folder.exists():                                  # two saves in the same second: never overwrite
+        folder, n = base / f"{name} {n}", n + 1
+    folder.mkdir(parents=True)
+    images = {}
+    for size in design["sizes"]:
+        out = folder / f"post-{size.replace(':', 'x')}.png"
+        render(config, design, size).save(out)
+        images[size] = out.relative_to(ws).as_posix()
+    (folder / "design.json").write_text(json.dumps(design, indent=1), encoding="utf-8")
+    return {"folder": folder.relative_to(ws).as_posix(), "images": images}
+
+
+def save_as_layout(config, design, name, when):
+    """Your own layout from a design: pictures become slots again (the AI fills them next time).
+    Saved to Branding/Layouts/<name>.json. A layout with the same name is replaced."""
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("Give the layout a name.")
+    if not (when or "").strip():
+        raise ValueError("Say when the AI should use this layout (one line).")
+    lid = "own-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    sizes = copy.deepcopy(design["sizes"])
+    for size in sizes.values():
+        for l in size["layers"]:
+            if l["type"] == "text":
+                sample = layer_content(design, l)
+                l.pop("text", None)
+                l["sample"] = sample
+                if not l.get("slot"):
+                    l["slot"] = f"text{id(l) % 100000}"
+            if l["type"] == "image":
+                l.pop("src", None)
+                if not l.get("slot"):
+                    l["slot"] = f"{l.get('kind', 'element')}{id(l) % 100000}"
+    # slots added in the editor share one name across sizes only if they were made the same way; that's fine
+    folder = user_layout_dir(config)
+    folder.mkdir(parents=True, exist_ok=True)
+    lay = {"id": lid, "name": name, "when": when.strip(), "order": 500, "sizes": sizes}
+    path = folder / f"{_safe_name(name)}.json"
+    path.write_text(json.dumps(lay, indent=1), encoding="utf-8")
+    return path.relative_to(db.workspace_path(config)).as_posix()
+
+
+# ---------- the AI chooses ----------
+COMPOSE_SYSTEM = (
+    "You design the picture for one social media post by choosing from what is listed. You never invent "
+    "pictures. Steps: pick the ONE layout that suits the post best (read its 'use for' line); for each of that "
+    "layout's picture slots pick one picture id of the right kind (never the same picture twice); for each text "
+    "slot write short words that fit (stay under the character limit; words come from the post idea only). "
+    "Reply with JSON only, no other words:\n"
+    '{"layout": "layout-id", "images": {"slot": 12}, "text": {"slot": "words"}, "why": "one short reason"}')
+DESC_WORDS = 18
+CANDIDATES_PER_KIND = 6
+
+
+SHORTLIST = 12                            # layouts the model is shown for one post (all 79 do not fit its memory)
+STOP = set("a an and the of for to in on at by with or is are be it its this that these those your you my me i "
+           "we our post posts about one two three new from what who how".split())
+
+
+def _words(text):
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z0-9']+", (text or "").lower())
+            if w not in STOP}
+
+
+def shortlist_layouts(idea, layouts, n=SHORTLIST):
+    """The n layouts whose name and 'use for' line share the most words with the post idea (your own layouts get a
+    small head start); ties keep the layouts' order."""
+    want = _words(idea)
+    scored = []
+    for i, lay in enumerate(layouts):
+        have = _words(" ".join((lay.get("id", "").replace("-", " "), lay.get("name", ""), lay.get("when", ""))))
+        score = len(want & have) + (0.5 if lay.get("own") else 0)
+        scored.append((-score, i, lay))
+    scored.sort(key=lambda t: (t[0], t[1]))
+    return [lay for _, _, lay in scored[:n]]
+
+
+def compose_candidates(conn, config, idea, layouts):
+    """{kind: [candidate rows]} for every picture kind the layouts use."""
+    kinds = {v["kind"] for lay in layouts for v in slots(lay).values() if v["type"] == "image" and v["kind"]}
+    return {k: candidates(conn, config, k, idea, CANDIDATES_PER_KIND) for k in sorted(kinds) if k in KINDS}
+
+
+def compose_turn(config, idea, layouts, cands):
+    """(messages, info) for one model call that chooses the layout, pictures and words."""
+    import chat
+    words = (idea or "").split()
+    lay_lines = []
+    for lay in layouts:
+        sl = slots(lay)
+        pics = ", ".join(f"{k} ({v['kind']}{': ' + v['hint'] if v.get('hint') else ''})"
+                         for k, v in sl.items() if v["type"] == "image")
+        txt = ", ".join(f"{k} (max {v.get('max_chars') or 40} characters)" for k, v in sl.items() if v["type"] == "text")
+        lay_lines.append(f"- {lay['id']}: use for {lay.get('when', '')}\n  pictures: {pics}\n  text: {txt}")
+    pic_lines = []
+    for kind, rows in cands.items():
+        pic_lines.append(f"{kind}:")
+        for r in rows:
+            d = " ".join((r.get("description") or "").split()[:DESC_WORDS])
+            pic_lines.append(f"  id {r['id']}: {r['subpath'] + '/' if r.get('subpath') else ''}{r['filename']}: {d}")
+    user = ("Post idea:\n" + " ".join(words[:250]) + "\n\nLayouts:\n" + "\n".join(lay_lines) +
+            "\n\nPictures:\n" + "\n".join(pic_lines))
+    messages = [{"role": "system", "content": COMPOSE_SYSTEM}, {"role": "user", "content": user}]
+    chat.log_prompt(messages)
+    tokens = chat._tokens(messages)
+    info = {"tokens": tokens, "think": False, "n_pred": int(config.get("compose_max_tokens", 500)),
+            "num_ctx": max(int(config.get("chat_num_ctx", 4096)), 6144,
+                           -(-(tokens + int(config.get("compose_max_tokens", 500)) + 300) // 1024) * 1024),
+            "temperature": 0.3, "notes": [],
+            "notices": [], "sources": [], "how": "designing the post picture", "mode": None,
+            "read_seconds": int(tokens / float(config.get("read_tokens_per_sec", 20)))}
+    return messages, info
+
+
+def parse_compose(text, layouts, cands):
+    """The model's choice as a design. Anything unreadable or not offered is replaced: first layout, best-matching
+    pictures, the layout's sample words. Returns (design, used_ai)."""
+    by_id = {l["id"]: l for l in layouts}
+    m = re.search(r"\{.*\}", text or "", re.S)
+    try:
+        data = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    used_ai = bool(data) and data.get("layout") in by_id
+    lay = by_id.get(data.get("layout")) or layouts[0]
+    sl = slots(lay)
+    offered = {kind: {r["id"]: r for r in rows} for kind, rows in cands.items()}
+    picks, taken = {}, set()
+    images = data.get("images") if isinstance(data.get("images"), dict) else {}
+    for slot, v in sl.items():
+        if v["type"] != "image":
+            continue
+        try:
+            r = offered.get(v["kind"], {}).get(int(images.get(slot)))
+        except (TypeError, ValueError):
+            r = None
+        if r is None or r["rel_path"] in taken:
+            r = next((x for x in cands.get(v["kind"], []) if x["rel_path"] not in taken), None)
+        if r:
+            picks[slot] = r["rel_path"]
+            taken.add(r["rel_path"])
+    texts = {}
+    given = data.get("text") if isinstance(data.get("text"), dict) else {}
+    for slot, v in sl.items():
+        if v["type"] == "text" and isinstance(given.get(slot), str) and given[slot].strip():
+            limit = int(v.get("max_chars") or 60)
+            t = " ".join(given[slot].split())
+            texts[slot] = t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0]
+    design = new_design(lay, picks, texts)
+    design["why"] = str(data.get("why", ""))[:300]
+    return design, used_ai
+
+
+def colours(config):
+    """Hex colours from Branding/Colours/colours.md (any #RRGGBB in it), else the app's defaults."""
+    md = db.workspace_path(config) / "Branding" / "Colours" / "colours.md"
+    found = []
+    if md.is_file():
+        for h in re.findall(r"#[0-9A-Fa-f]{6}\b", spoilers.strip_drafts(md.read_text(encoding="utf-8"))):
+            if h.upper() not in found:
+                found.append(h.upper())
+    return found or ["#F3F1EC", "#C9B48A", "#8E8E8E", "#5B6B7C", "#111214"]

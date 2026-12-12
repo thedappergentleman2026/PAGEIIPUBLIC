@@ -1,0 +1,2 @@
+One folder per book: Books/<Book>/<Book>.md, and its chapters in Books/<Book>/Chapters/.
+The Books & spoilers tab sets which chapters are released.

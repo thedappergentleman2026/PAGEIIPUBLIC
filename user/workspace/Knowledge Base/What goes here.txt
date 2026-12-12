@@ -1,0 +1,3 @@
+Your story notes as Markdown (.md) files: one file per character, book, chapter, group and topic.
+The AI uses them to answer questions and write posts. Library tab > New from template makes a file for you,
+and Library tab > Template guide explains the layout.

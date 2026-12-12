@@ -1,0 +1,5 @@
+# For running the tests (not needed to use the app)
+-r requirements.txt
+pytest
+playwright
+# then once:  python -m playwright install chromium

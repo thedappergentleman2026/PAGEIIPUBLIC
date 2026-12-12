@@ -1,0 +1,10 @@
+{
+  "ollama_url": "http://localhost:11434",
+  "model": "hf.co/bartowski/Qwen_Qwen3.5-9B-GGUF:Q4_K_M",
+  "source_dir": "KnowledgeBase",
+  "describe_max_tokens": 300,
+  "image_max_side": 512,
+  "workspace_dir": "workspace",
+  "comfy_url": "http://127.0.0.1:8188",
+  "comfy_text_encoder_device": "cpu"
+}

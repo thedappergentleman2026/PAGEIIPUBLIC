@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Social Content App</title>
+<style>
+  /* Gothic theme. Text is at least 4.5:1 on its background; control edges at least 3:1. */
+  @font-face { font-family: "Cinzel"; src: url("fonts/Cinzel.ttf"); font-weight: 400 900; }
+  @font-face { font-family: "EB Garamond"; src: url("fonts/EBGaramond.ttf"); font-weight: 400 800; }
+  :root { color-scheme: dark;
+    --bg: #0e0a0d; --panel: #171116; --raise: #21161d; --ink: #ece3d4; --mute: #bfb0a0;
+    --line: #4a3a30; --edge: #8a7462; --gold: #c8a45c; --crimson: #7a1228;
+    --head: "Cinzel", "Palatino Linotype", serif; --body: "EB Garamond", "Palatino Linotype", Georgia, serif; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { font-family: var(--body); font-size: 16px; margin: 0; background: var(--bg); color: var(--ink); display: flex; overflow: hidden; accent-color: var(--gold); }
+  .ic { width: 1em; height: 1em; fill: currentColor; flex: none; vertical-align: -0.125em; }
+  button, input, select, textarea { font-family: var(--body); color: var(--ink); }
+  button { background: var(--panel); border: 1px solid var(--edge); padding: 6px 12px; border-radius: 2px; cursor: pointer; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  button:hover { background: var(--raise); border-color: var(--gold); }
+  button.primary { background: var(--crimson); border-color: var(--gold); color: #fff; }
+  button.good { background: #1f5c39; border-color: #86d9a2; color: #fff; }
+  button.primary:hover, button.good:hover { filter: brightness(1.15); }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  input::placeholder, textarea::placeholder { color: var(--mute); opacity: 1; }
+  h2, h3 { font-family: var(--head); color: var(--gold); letter-spacing: .04em; font-weight: 600; }
+  h2 { font-size: 22px; margin: 0; }
+  h3 { font-size: 17px; }
+  /* sidebar */
+  #side { width: 220px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; padding: 14px 10px; overflow-y: auto; }
+  #side h1 { font-family: var(--head); font-size: 16px; color: var(--gold); margin: 0 8px 4px; letter-spacing: .04em; }
+  .group { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); padding: 10px 8px 2px; }
+  .tab { justify-content: flex-start; text-align: left; gap: 11px; background: none; border-color: transparent; min-height: 38px; flex: none; }
+  .tab .ic { font-size: 17px; }
+  .tab.active { background: var(--crimson); border-color: var(--gold); color: #fff; }
+  #sidefoot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 14px; }
+  #stats { font-size: 13px; color: var(--mute); white-space: pre-line; padding: 4px 8px 0; line-height: 1.35; }
+  /* page frame */
+  main { flex: 1; overflow: hidden; min-width: 0; min-height: 0; }
+  .view { display: none; height: 100%; }
+  .view.active { display: flex; flex-direction: column; }
+  .pagehead { padding: 14px 18px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pagehead h2 { flex: 1; }
+  .rule { display: flex; align-items: center; gap: 8px; margin: 8px 18px 0; flex: none; }
+  .rule::before, .rule::after { content: ""; flex: 1; height: 1px; background: var(--gold); }
+  .rule i { width: 7px; height: 7px; background: var(--gold); transform: rotate(45deg); }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 10px 18px; flex-wrap: wrap; }
+  .muted { color: var(--mute); font-size: 14px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  select, input.txt, .field { background: var(--bg); border: 1px solid var(--edge); border-radius: 2px; padding: 6px; font-size: 15px; }
+  select { flex: 1; }
+  input:disabled { opacity: .5; }
+  textarea { width: 100%; background: var(--bg); border: 1px solid var(--edge); border-radius: 2px; padding: 10px; font-family: Consolas, monospace; font-size: 13px; }
+  /* library */
+  .crumb { cursor: pointer; color: var(--gold); text-decoration: underline; }
+  .grid { flex: 1; min-height: 0; overflow: auto; padding: 8px 18px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-content: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px; cursor: pointer; text-align: center; font-size: 14px; word-break: break-word; }
+  .card:hover { border-color: var(--gold); background: var(--raise); }
+  .card img, .card .ph { width: 100%; height: 110px; object-fit: contain; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 34px; color: var(--gold); }
+  .card .ph .ic { width: 36px; height: 36px; }
+  .badge { display: inline-block; margin-top: 4px; padding: 0 8px; border-radius: 2px; font-size: 13px; background: var(--raise); }
+  .badge.pending { background: #6b4600; } .badge.generated { background: #1f4f73; } .badge.approved { background: #1f5c39; }
+  /* review */
+  .view.active.review .split { flex: 1; min-height: 0; display: flex; margin-top: 10px; border-top: 1px solid var(--line); }
+  #rlist { width: 300px; min-height: 0; flex-shrink: 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  #rfilters { padding: 10px; display: flex; gap: 8px; }
+  #rfilters select { min-width: 0; }
+  #ritems { overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; word-break: break-word; }
+  .item { padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+  .item:hover { background: var(--raise); }
+  .item.sel { background: var(--raise); box-shadow: inset 0 0 0 2px var(--gold); }
+  .item .snip { color: var(--mute); margin-top: 2px; }
+  #rdetail { flex: 1; overflow-y: auto; padding: 18px; min-width: 0; min-height: 0; }
+  #rdetail img { max-width: calc(100% - 10px); max-height: 320px; background: var(--panel); display: block; margin: 5px 5px 18px; border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: 4px; }
+  #desc { height: 260px; font-family: var(--body); font-size: 16px; }
+  /* chat */
+  #chatslot { flex: 1; min-height: 0; display: flex; flex-direction: row; }
+  #postpanel { width: 380px; flex: none; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 14px 16px 24px; display: none; flex-direction: column; gap: 8px; }
+  #postpanel.open { display: flex; }
+  #postpanel h3 { margin: 0; flex: 1; }
+  #postpanel label { display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
+  #postpanel textarea { font-family: var(--body); font-size: 15px; }
+  #postpanel .pphead { display: flex; align-items: center; gap: 8px; }
+  #postpanel .ppsec { font-family: var(--head); color: var(--gold); margin-top: 8px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  #pp-plats { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  #pp-plats label { flex-direction: row; align-items: center; gap: 5px; }
+  .ppcap { border: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .ppcap .row2 { display: flex; align-items: center; gap: 8px; }
+  .ppimg { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line); padding: 6px; }
+  .ppimg img { width: 72px; height: 72px; object-fit: cover; flex: none; background: var(--raise); }
+  .ppimg .t { flex: 1; min-width: 0; font-size: 14px; word-break: break-word; }
+  .ppimg .b { display: flex; flex-direction: column; gap: 3px; }
+  .ppimg .b button { padding: 1px 7px; font-size: 13px; }
+  @media (max-width: 1250px) { #postpanel { width: 320px; } }
+  #chatpane { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  #wsbar { display: none; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--raise); border-bottom: 1px solid var(--gold); padding: 8px 18px; font-size: 15px; }
+  #wsbar b { font-family: var(--head); color: var(--gold); }
+  #thread { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  #thread > * { flex: none; }
+  .bubble, .cmeta, details.think { user-select: text; }
+  .copybtn { margin-top: 4px; padding: 2px 9px; font-size: 14px; }
+  .bubble { max-width: 82%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 2px; white-space: pre-wrap; line-height: 1.5; word-break: break-word; font-size: 17px; }
+  .bubble.user { align-self: flex-end; background: #2c141c; border-color: var(--crimson); }
+  .bubble.assistant { align-self: flex-start; background: var(--panel); white-space: normal; }
+  .cmeta { align-self: flex-start; max-width: 82%; font-size: 14px; color: var(--mute); margin-top: -6px; }
+  .cmeta details { margin-top: 2px; } .cmeta summary { cursor: pointer; }
+  .cmeta pre { white-space: pre-wrap; max-height: 220px; overflow-y: auto; background: var(--panel); padding: 6px 8px; margin: 4px 0 8px; font-family: inherit; }
+  details.think { align-self: flex-start; max-width: 82%; font-size: 14px; color: var(--mute); background: var(--panel); padding: 6px 10px; }
+  details.think pre { white-space: pre-wrap; margin: 6px 0 0; font-family: inherit; }
+  .bubble.assistant ul, .bubble.assistant ol { margin: 4px 0 4px 22px; padding: 0; }
+  .bubble.assistant li { margin: 2px 0; }
+  .bubble.assistant .h { font-weight: 700; margin-top: 8px; }
+  .bubble.assistant .sp { height: 8px; }
+  .bubble.assistant code { background: var(--bg); padding: 1px 5px; font-family: Consolas, monospace; font-size: 13px; }
+  .bubble.assistant pre.code { background: var(--bg); padding: 8px 10px; overflow-x: auto; margin: 6px 0; font-family: Consolas, monospace; font-size: 13px; white-space: pre; }
+  #copts { display: flex; gap: 6px 16px; align-items: center; padding: 6px 18px; border-top: 1px solid var(--line); font-size: 15px; flex-wrap: wrap; }
+  #copts label { cursor: pointer; }
+  #cinput { display: flex; gap: 8px; padding: 8px 18px 14px; align-items: stretch; }
+  #cinput textarea { flex: 1; min-width: 0; resize: none; font-family: inherit; font-size: 17px; }
+  #lg-grid { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 24px; }
+  #lg-grid h3 { margin: 14px 0 8px; }
+  .lgrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .lgcard { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .lgcard.fav { border-color: var(--gold); }
+  .lgimg { width: 100%; aspect-ratio: 4 / 5; background: var(--raise); object-fit: contain; display: block; }
+  .lgimg.tall { aspect-ratio: 9 / 16; }
+  .lgcard .when { font-size: .85em; color: var(--mute); }
+  .lgcard .row { display: flex; gap: 6px; margin-top: auto; }
+  .lgchips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .lgchips button[aria-pressed="true"], .lgstar[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+  .swatches { display: flex; gap: 6px; margin: 6px 0; }
+  .swatches .sw { width: 28px; height: 28px; border-radius: 4px; border: 1px solid rgba(128,128,128,.5); }
+  /* workshops */
+  .view.active#view-workshops { flex-direction: row; }
+  #wslist { width: 240px; flex: none; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; }
+  #wslist .rule { margin-bottom: 4px; }
+  .wsitem { margin: 0 12px; justify-content: flex-start; align-items: flex-start; text-align: left; gap: 10px; padding: 10px; }
+  .wsitem .ic { font-size: 18px; margin-top: 2px; color: var(--gold); }
+  .wsitem small { display: block; color: var(--mute); font-size: 14px; }
+  .wsitem.active { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--raise); }
+  #wsstage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  #wsintro { margin: auto; text-align: center; padding: 24px; max-width: 420px; }
+  #wsintro .arch { width: 170px; height: 220px; margin: 0 auto 18px; border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: 5px; border-radius: 90px 90px 2px 2px; background: var(--raise); display: flex; align-items: center; justify-content: center; font-size: 48px; color: var(--gold); }
+  #wsfile { width: 290px; flex: none; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 16px; display: none; }
+  #wsfile h3 { margin: 0 0 6px; }
+  #wsfile pre { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 15px; border: 1px solid var(--line); background: var(--bg); padding: 10px; margin: 6px 0; }
+  #wsfiletoggle { display: none; }
+  @media (max-width: 1250px) { #side { width: 200px; } #wslist { width: 200px; } #wsfile { width: 240px; } }
+  @media (max-width: 1100px) { #wsfile:not(.open) { display: none !important; } #wsfiletoggle { display: inline-flex; } }
+  /* search, books, drafts */
+  #booksview, #draftsview { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 24px; }
+  .bookcard, .draft { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; margin-bottom: 12px; }
+  .bookcard b, .draft b { font-size: 17px; }
+  .bookcard .row { align-items: center; margin-top: 6px; }
+  table.chs { border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  table.chs td { padding: 3px 10px 3px 0; }
+  .ok { color: #86d9a2; } .held { color: #e8b25c; }
+  .tagrow { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .draft pre { white-space: pre-wrap; font-family: inherit; font-size: 16px; margin: 8px 0; line-height: 1.45; }
+  /* pop-ups */
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--crimson); border: 1px solid var(--gold); color: #fff; padding: 8px 16px; display: none; z-index: 8; }
+  #editor { position: fixed; inset: 40px; background: var(--panel); border: 1px solid var(--gold); padding: 16px; display: none; flex-direction: column; z-index: 4; }
+  #editor textarea { flex: 1; min-height: 0; margin: 10px 0; }
+  #spbar { display: none; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--raise); padding: 8px 10px; margin-top: 8px; font-size: 15px; }
+  #tplbox { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); width: 460px; background: var(--panel); border: 1px solid var(--gold); padding: 16px; display: none; flex-direction: column; gap: 10px; z-index: 5; }
+  #tplbox label { font-size: 15px; display: flex; flex-direction: column; gap: 4px; }
+  /* post picture designer */
+  #designer { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; flex-direction: column; }
+  #designer.open { display: flex; }
+  #dz-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #dz-top h2 { margin-right: 8px; }
+  #dz-top select { flex: none; min-width: 180px; }
+  .seg { display: inline-flex; } .seg button { border-radius: 0; } .seg button.on { background: var(--crimson); color: #fff; border-color: var(--gold); }
+  #dz-body { flex: 1; min-height: 0; display: flex; }
+  #dz-stagewrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; position: relative; }
+  #dz-stage { position: relative; flex: none; box-shadow: 0 0 0 1px var(--edge); background: #000; user-select: none; touch-action: none; }
+  #dz-img { display: block; width: 100%; height: 100%; }
+  #dz-boxes { position: absolute; inset: 0; }
+  .dzb { position: absolute; border: 1px dashed rgba(236,227,212,.35); cursor: move; }
+  .dzb:hover { border-color: rgba(200,164,92,.9); }
+  .dzb.sel { border: 2px solid var(--gold); box-shadow: 0 0 0 1px #000; }
+  .dzh { position: absolute; width: 16px; height: 16px; background: var(--gold); border: 2px solid #000; border-radius: 50%; }
+  .dzh.rs { right: -9px; bottom: -9px; cursor: nwse-resize; }
+  .dzh.rt { left: calc(50% - 8px); top: -34px; cursor: grab; }
+  .dzh.rt::after { content: ""; position: absolute; left: 5px; top: 14px; width: 2px; height: 18px; background: var(--gold); }
+  #dz-busy { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--gold); padding: 6px 12px; display: none; z-index: 2; }
+  #dz-side { width: 340px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 12px 14px 24px; display: flex; flex-direction: column; gap: 8px; }
+  #dz-side .ppsec { font-family: var(--head); color: var(--gold); margin-top: 6px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  #dz-side label { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+  #dz-side label.inline { flex-direction: row; align-items: center; gap: 8px; }
+  #dz-side textarea { font-family: var(--body); font-size: 15px; }
+  #dz-side input[type=range] { width: 100%; }
+  .dzl { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+  .dzl.sel { border-color: var(--gold); background: var(--raise); }
+  .dzl .k { color: var(--mute); font-size: 12px; margin-left: auto; }
+  .dzrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sw { width: 28px; height: 28px; padding: 0; border: 2px solid var(--edge); }
+  .sw.on { border-color: var(--gold); outline: 2px solid var(--gold); }
+  #dz-pick { position: fixed; inset: 60px 360px 20px 20px; z-index: 60; background: var(--panel); border: 1px solid var(--gold); display: none; flex-direction: column; }
+  #dz-pick.open { display: flex; }
+  #dz-pick .grid { padding: 12px; }
+  @media (max-width: 1100px) { #dz-side { width: 290px; } #dz-pick { right: 310px; } }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<!-- Bootstrap Icons, MIT licence: app/fonts/Bootstrap-Icons-LICENSE.txt -->
+<symbol id="i-chat-dots" viewBox="0 0 16 16"><path d="M5 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0m4 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0m3 1a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/> <path d="m2.165 15.803.02-.004c1.83-.363 2.948-.842 3.468-1.105A9 9 0 0 0 8 15c4.418 0 8-3.134 8-7s-3.582-7-8-7-8 3.134-8 7c0 1.76.743 3.37 1.97 4.6a10.4 10.4 0 0 1-.524 2.318l-.003.011a11 11 0 0 1-.244.637c-.079.186.074.394.273.362a22 22 0 0 0 .693-.125m.8-3.108a1 1 0 0 0-.287-.801C1.618 10.83 1 9.468 1 8c0-3.192 3.004-6 7-6s7 2.808 7 6-3.004 6-7 6a8 8 0 0 1-2.088-.272 1 1 0 0 0-.711.074c-.387.196-1.24.57-2.634.893a11 11 0 0 0 .398-2"/></symbol>
+<symbol id="i-images" viewBox="0 0 16 16"><path d="M4.502 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3"/> <path d="M14.002 13a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2V5A2 2 0 0 1 2 3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-1.998 2M14 2H4a1 1 0 0 0-1 1h9.002a2 2 0 0 1 2 2v7A1 1 0 0 0 15 11V3a1 1 0 0 0-1-1M2.002 4a1 1 0 0 0-1 1v8l2.646-2.354a.5.5 0 0 1 .63-.062l2.66 1.773 3.71-3.71a.5.5 0 0 1 .577-.094l1.777 1.947V5a1 1 0 0 0-1-1z"/></symbol>
+<symbol id="i-check2-square" viewBox="0 0 16 16"><path d="M3 14.5A1.5 1.5 0 0 1 1.5 13V3A1.5 1.5 0 0 1 3 1.5h8a.5.5 0 0 1 0 1H3a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h10a.5.5 0 0 0 .5-.5V8a.5.5 0 0 1 1 0v5a1.5 1.5 0 0 1-1.5 1.5z"/> <path d="m8.354 10.354 7-7a.5.5 0 0 0-.708-.708L8 9.293 5.354 6.646a.5.5 0 1 0-.708.708l3 3a.5.5 0 0 0 .708 0"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></symbol>
+<symbol id="i-journal-bookmark" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 8V1h1v6.117L8.743 6.07a.5.5 0 0 1 .514 0L11 7.117V1h1v7a.5.5 0 0 1-.757.429L9 7.083 6.757 8.43A.5.5 0 0 1 6 8"/> <path d="M3 0h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1h1v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v1H1V2a2 2 0 0 1 2-2"/> <path d="M1 5v-.5a.5.5 0 0 1 1 0V5h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1zm0 3v-.5a.5.5 0 0 1 1 0V8h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1zm0 3v-.5a.5.5 0 0 1 1 0v.5h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1z"/></symbol>
+<symbol id="i-pencil-square" viewBox="0 0 16 16"><path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z"/> <path fill-rule="evenodd" d="M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z"/></symbol>
+<symbol id="i-tools" viewBox="0 0 16 16"><path d="M1 0 0 1l2.2 3.081a1 1 0 0 0 .815.419h.07a1 1 0 0 1 .708.293l2.675 2.675-2.617 2.654A3.003 3.003 0 0 0 0 13a3 3 0 1 0 5.878-.851l2.654-2.617.968.968-.305.914a1 1 0 0 0 .242 1.023l3.27 3.27a.997.997 0 0 0 1.414 0l1.586-1.586a.997.997 0 0 0 0-1.414l-3.27-3.27a1 1 0 0 0-1.023-.242L10.5 9.5l-.96-.96 2.68-2.643A3.005 3.005 0 0 0 16 3q0-.405-.102-.777l-2.14 2.141L12 4l-.364-1.757L13.777.102a3 3 0 0 0-3.675 3.68L7.462 6.46 4.793 3.793a1 1 0 0 1-.293-.707v-.071a1 1 0 0 0-.419-.814zm9.646 10.646a.5.5 0 0 1 .708 0l2.914 2.915a.5.5 0 0 1-.707.707l-2.915-2.914a.5.5 0 0 1 0-.708M3 11l.471.242.529.026.287.445.445.287.026.529L5 13l-.242.471-.026.529-.445.287-.287.445-.529.026L3 15l-.471-.242L2 14.732l-.287-.445L1.268 14l-.026-.529L1 13l.242-.471.026-.529.445-.287.287-.445.529-.026z"/></symbol>
+<symbol id="i-arrow-clockwise" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/> <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"/></symbol>
+<symbol id="i-power" viewBox="0 0 16 16"><path d="M7.5 1v7h1V1z"/> <path d="M3 8.812a5 5 0 0 1 2.578-4.375l-.485-.874A6 6 0 1 0 11 3.616l-.501.865A5 5 0 1 1 3 8.812"/></symbol>
+<symbol id="i-megaphone" viewBox="0 0 16 16"><path d="M13 2.5a1.5 1.5 0 0 1 3 0v11a1.5 1.5 0 0 1-3 0v-.214c-2.162-1.241-4.49-1.843-6.912-2.083l.405 2.712A1 1 0 0 1 5.51 15.1h-.548a1 1 0 0 1-.916-.599l-1.85-3.49-.202-.003A2.014 2.014 0 0 1 0 9V7a2.02 2.02 0 0 1 1.992-2.013 75 75 0 0 0 2.483-.075c3.043-.154 6.148-.849 8.525-2.199zm1 0v11a.5.5 0 0 0 1 0v-11a.5.5 0 0 0-1 0m-1 1.35c-2.344 1.205-5.209 1.842-8 2.033v4.233q.27.015.537.036c2.568.189 5.093.744 7.463 1.993zm-9 6.215v-4.13a95 95 0 0 1-1.992.052A1.02 1.02 0 0 0 1 7v2c0 .55.448 1.002 1.006 1.009A61 61 0 0 1 4 10.065m-.657.975 1.609 3.037.01.024h.548l-.002-.014-.443-2.966a68 68 0 0 0-1.722-.082z"/></symbol>
+<symbol id="i-house-door" viewBox="0 0 16 16"><path d="M8.354 1.146a.5.5 0 0 0-.708 0l-6 6A.5.5 0 0 0 1.5 7.5v7a.5.5 0 0 0 .5.5h4.5a.5.5 0 0 0 .5-.5v-4h2v4a.5.5 0 0 0 .5.5H14a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.146-.354L13 5.793V2.5a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1.293zM2.5 14V7.707l5.5-5.5 5.5 5.5V14H10v-4a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5v4z"/></symbol>
+<symbol id="i-card-text" viewBox="0 0 16 16"><path d="M14.5 3a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5zm-13-1A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h13a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 2z"/> <path d="M3 5.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5M3 8a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9A.5.5 0 0 1 3 8m0 2.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5"/></symbol>
+<symbol id="i-send" viewBox="0 0 16 16"><path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576zm6.787-8.201L1.591 6.602l4.339 2.76z"/></symbol>
+<symbol id="i-stop-circle" viewBox="0 0 16 16"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/> <path d="M5 6.5A1.5 1.5 0 0 1 6.5 5h3A1.5 1.5 0 0 1 11 6.5v3A1.5 1.5 0 0 1 9.5 11h-3A1.5 1.5 0 0 1 5 9.5z"/></symbol>
+<symbol id="i-folder2" viewBox="0 0 16 16"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h2.764c.958 0 1.76.56 2.311 1.184C7.985 3.648 8.48 4 9 4h4.5A1.5 1.5 0 0 1 15 5.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5zM2.5 3a.5.5 0 0 0-.5.5V6h12v-.5a.5.5 0 0 0-.5-.5H9c-.964 0-1.71-.629-2.174-1.154C6.374 3.334 5.82 3 5.264 3zM14 7H2v5.5a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5z"/></symbol>
+<symbol id="i-file-earmark-text" viewBox="0 0 16 16"><path d="M5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1zM5 9.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0 2a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5"/> <path d="M9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.5zm0 1v2A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z"/></symbol>
+<symbol id="i-file-earmark" viewBox="0 0 16 16"><path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/></symbol>
+<symbol id="i-brush" viewBox="0 0 16 16"><path d="M15.825.12a.5.5 0 0 1 .132.584c-1.53 3.43-4.743 8.17-7.095 10.64a6.1 6.1 0 0 1-2.373 1.534c-.018.227-.06.538-.16.868-.201.659-.667 1.479-1.708 1.74a8.1 8.1 0 0 1-3.078.132 4 4 0 0 1-.562-.135 1.4 1.4 0 0 1-.466-.247.7.7 0 0 1-.204-.288.62.62 0 0 1 .004-.443c.095-.245.316-.38.461-.452.394-.197.625-.453.867-.826.095-.144.184-.297.287-.472l.117-.198c.151-.255.326-.54.546-.848.528-.739 1.201-.925 1.746-.896q.19.012.348.048c.062-.172.142-.38.238-.608.261-.619.658-1.419 1.187-2.069 2.176-2.67 6.18-6.206 9.117-8.104a.5.5 0 0 1 .596.04"/></symbol>
+<symbol id="i-grid" viewBox="0 0 16 16"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5z"/></symbol>
+<symbol id="i-fonts" viewBox="0 0 16 16"><path d="M12.258 3h-8.51l-.083 2.46h.479c.26-1.544.758-1.783 2.693-1.845l.424-.013v7.827c0 .663-.144.82-1.3.923v.52h4.082v-.52c-1.162-.103-1.306-.26-1.306-.923V3.602l.431.013c1.934.062 2.434.301 2.693 1.846h.479z"/></symbol>
+</svg>
+<nav id="side" aria-label="Main">
+  <h1>Social Content App</h1>
+  <div class="group">Make</div>
+  <button type="button" class="tab" id="tab-chat" data-testid="tab-chat" onclick="showTab('chat')"><svg class="ic" aria-hidden="true"><use href="#i-chat-dots"/></svg>Chat</button>
+  <button type="button" class="tab" id="tab-layouts" data-testid="tab-layouts" onclick="showTab('layouts')"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Layouts</button>
+  <button type="button" class="tab" id="open-designer" data-testid="open-designer" onclick="designerAlone()"><svg class="ic" aria-hidden="true"><use href="#i-brush"/></svg>Designer</button>
+  <div class="group">Your material</div>
+  <button type="button" class="tab active" id="tab-library" data-testid="tab-library" onclick="showTab('library')"><svg class="ic" aria-hidden="true"><use href="#i-images"/></svg>Library</button>
+  <button type="button" class="tab" id="tab-review" data-testid="tab-review" onclick="showTab('review')"><svg class="ic" aria-hidden="true"><use href="#i-check2-square"/></svg>Review descriptions</button>
+  <button type="button" class="tab" id="tab-search" data-testid="tab-search" onclick="showTab('search')"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Search</button>
+  <button type="button" class="tab" id="tab-books" data-testid="tab-books" onclick="showTab('books')"><svg class="ic" aria-hidden="true"><use href="#i-journal-bookmark"/></svg>Books &amp; spoilers</button>
+  <button type="button" class="tab" id="tab-drafts" data-testid="tab-drafts" onclick="showTab('drafts')"><svg class="ic" aria-hidden="true"><use href="#i-pencil-square"/></svg>Drafts to check</button>
+  <div class="group">Set up</div>
+  <button type="button" class="tab" id="tab-workshops" data-testid="tab-workshops" onclick="showTab('workshops')"><svg class="ic" aria-hidden="true"><use href="#i-tools"/></svg>Workshops</button>
+  <div id="sidefoot">
+    <button type="button" onclick="doRescan()"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg>Rescan</button>
+    <button type="button" onclick="unloadModel()" title="Frees the memory the writing model is using"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg>Unload model</button>
+    <div id="stats"></div>
+  </div>
+</nav>
+<main>
+  <div class="view active" id="view-library">
+    <div class="pagehead"><h2>Library</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="toolbar">
+      <span id="crumbs"></span>
+      <span style="flex:1"></span>
+      <span id="nf" style="display:none"><input id="nfname" class="txt" placeholder="Folder name"> <button class="good" onclick="createFolder()">Create</button></span>
+      <button onclick="newFolder()">New folder</button>
+      <button onclick="openTemplate()" title="Make a new Knowledge Base file (character, book, chapter...) from a template">New from template</button>
+      <button onclick="showGuide()">Template guide</button>
+      <button class="primary" onclick="addFiles()">Add files</button>
+      <button onclick="openExplorer()">Open in Explorer</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="view" id="view-chat">
+    <div class="pagehead"><h2>Chat</h2><button onclick="newConversation()">New conversation</button><button onclick="saveChat()">Save conversation</button></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div id="chatslot">
+    <div id="chatpane">
+    <div id="wsbar"><b id="wsname"></b><span class="muted">Answer the questions. When you are happy, write it up: it is saved as a draft for you to check.</span>
+      <span style="flex:1"></span>
+      <button id="wsfiletoggle" onclick="document.getElementById('wsfile').classList.toggle('open')">Show / hide file</button>
+      <button class="good" onclick="writeUp()">Write it up as a draft</button>
+      <button onclick="newConversation()">End workshop</button></div>
+    <div id="thread"><div class="muted" id="chatempty">Chat about anything.</div></div>
+    <div id="copts">
+      <label title="Attach the matching notes from your Knowledge Base to each message"><input type="checkbox" id="opt-notes" checked> Use my Knowledge Base notes</label>
+      <label title="The model reasons before answering. Better for hard questions, but slower."><input type="checkbox" id="opt-think"> Think it through (slower)</label>
+      <label title="Off: notes from unreleased chapters are held back and the model says that part is not out yet. On: they are attached and marked UNRELEASED (for you, the author)."><input type="checkbox" id="opt-spoilers" onchange="spoilerToggle(this)"> Include spoilers (unreleased chapters)</label>
+    </div>
+    <div id="cinput">
+      <textarea id="cmsg" rows="2" aria-label="Message" placeholder="Message (Enter to send, Shift+Enter for a new line)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+      <button class="primary" onclick="sendChat()"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
+      <button onclick="stopChat()"><svg class="ic" aria-hidden="true"><use href="#i-stop-circle"/></svg>Stop</button>
+    </div>
+    </div>
+    <aside id="postpanel" aria-label="Post draft">
+      <div class="pphead"><h3>Post draft</h3><button type="button" onclick="closePost()">Close</button></div>
+      <label>Title <input id="pp-title" class="txt" placeholder="Optional: made from the idea if empty"></label>
+      <label>Idea <textarea id="pp-idea" rows="5"></textarea></label>
+      <div class="ppsec">Captions</div>
+      <div id="pp-plats"></div>
+      <div id="pp-caps"></div>
+      <button type="button" onclick="writeAllCaptions()">Write empty captions for ticked platforms</button>
+      <div class="ppsec">Image</div>
+      <div class="dzrow"><button type="button" onclick="designPicture()" data-testid="design-picture">Design the post picture</button><button type="button" onclick="suggestImages()">Suggest one image</button></div>
+      <div class="muted">Design: the AI picks a layout, your pictures and the words; you change anything in the designer.</div>
+      <div id="pp-status" class="muted" aria-live="polite"></div>
+      <div id="pp-chosen"></div>
+      <details id="pp-more"><summary class="muted" style="cursor:pointer">Other matches</summary><div id="pp-cands"></div></details>
+      <div class="ppsec">New element (ComfyUI)</div>
+      <div class="muted">One new decor piece for this post. Never characters or backgrounds. Qwen is unloaded first; saved to Output/Generated.</div>
+      <div><button type="button" onclick="writeElementPrompt()">Write element prompt</button></div>
+      <label>Element prompt <textarea id="pp-elprompt" rows="3" placeholder="Press Write element prompt, or type your own"></textarea></label>
+      <div><button type="button" onclick="makeElement()">Make element</button></div>
+      <div id="pp-elstatus" class="muted" aria-live="polite"></div>
+      <div id="pp-elresult"></div>
+      <button type="button" class="primary" onclick="savePost()">Save post</button>
+    </aside>
+    </div>
+  </div>
+  <div class="view" id="view-workshops">
+    <div id="wslist">
+      <div class="pagehead"><h2>Workshops</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+      <button type="button" class="wsitem" id="ws-voice" data-testid="workshop-voice" onclick="startWorkshop('voice')"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg><span>Voice workshop<small>How you sound in posts</small></span></button>
+      <button type="button" class="wsitem" id="ws-business" data-testid="workshop-business" onclick="startWorkshop('business')"><svg class="ic" aria-hidden="true"><use href="#i-house-door"/></svg><span>Business workshop<small>Books, links, platforms, goals</small></span></button>
+      <button type="button" class="wsitem" id="ws-captions" data-testid="workshop-captions" onclick="startWorkshop('captions')"><svg class="ic" aria-hidden="true"><use href="#i-card-text"/></svg><span>Caption workshop<small>Caption rules, calls to action, hashtags</small></span></button>
+      <button type="button" class="wsitem" id="ws-look" data-testid="workshop-look" onclick="startWorkshop('look')"><svg class="ic" aria-hidden="true"><use href="#i-fonts"/></svg><span>Brand look workshop<small>Colours and fonts for your post pictures</small></span></button>
+    </div>
+    <div id="wsstage">
+      <div id="wsintro"><div class="arch" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-tools"/></svg></div>
+        <p>Pick a workshop. The AI asks you one question at a time, then writes up your answers as a draft for you to check.</p></div>
+    </div>
+    <aside id="wsfile" aria-label="Workshop file"></aside>
+  </div>
+  <div class="view" id="view-search">
+    <div class="pagehead"><h2>Search</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="toolbar">
+      <input id="q" class="field" aria-label="Search" placeholder="Search the knowledge base, marketing notes and image descriptions" style="flex:1;min-width:300px" onkeydown="if(event.key==='Enter')doSearch()">
+      <button class="primary" onclick="doSearch()"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Search</button>
+    </div>
+    <div id="sresults" style="flex:1;min-height:0;overflow-y:auto;padding:0 18px 24px"></div>
+  </div>
+  <div class="view" id="view-books">
+    <div class="pagehead"><h2>Books &amp; spoilers</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="toolbar"><span class="muted">Which chapters are out. Anything later is held back from the AI (never used in posts or captions; in chat only when you tick Include spoilers). Today: <span id="today"></span></span></div>
+    <div id="booksview"></div>
+  </div>
+  <div class="view" id="view-layouts">
+    <div class="pagehead"><h2>Layouts</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="toolbar"><span id="lg-groups" class="lgchips" role="group" aria-label="Show"></span>
+      <span class="lgchips" role="group" aria-label="Size"><button type="button" id="lg-s45" data-testid="lg-size-45" aria-pressed="true" onclick="lgSize('4:5')">4:5 feed</button><button type="button" id="lg-s916" data-testid="lg-size-916" aria-pressed="false" onclick="lgSize('9:16')">9:16 tall</button></span></div>
+    <div class="toolbar"><span id="lg-note" class="muted" data-testid="lg-note"></span></div>
+    <div id="lg-grid" data-testid="lg-grid"></div>
+  </div>
+  <div class="view" id="view-drafts">
+    <div class="pagehead"><h2>Drafts to check</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="toolbar"><span class="muted">Text the AI drafted for you to check. The AI does not use a draft until you approve it.
+      To change one: Open, edit the text between [draft] and [/draft], Save, then Approve here (or delete the two tag lines yourself).</span>
+      <button onclick="loadDrafts()">Refresh</button></div>
+    <div id="draftsview"></div>
+  </div>
+  <div class="view review" id="view-review">
+    <div class="pagehead"><h2>Review descriptions</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="split">
+    <div id="rlist">
+      <div id="rfilters">
+        <select id="fstatus" onchange="loadReview()">
+          <option value="all">All statuses</option><option value="pending">Pending</option>
+          <option value="generated" selected>Generated (to review)</option><option value="approved">Approved</option>
+        </select>
+        <select id="fcat" onchange="loadReview()"><option value="all">All categories</option></select>
+      </div>
+      <div id="ritems"></div>
+    </div>
+    <div id="rdetail"><p class="muted">Pick an asset on the left.</p></div>
+      </div>
+  </div>
+</main>
+<div id="editor">
+  <b id="edtitle"></b>
+  <textarea id="edtext"></textarea>
+  <div class="row"><button class="primary" id="edsave" onclick="saveEditor()">Save</button><button onclick="closeEditor()">Close</button>
+    <button id="edspoil" onclick="toggleSpoilerBar()" title="Select text first, then mark it as a spoiler">Mark as spoiler</button></div>
+  <div id="spbar">
+    Spoiler from <select id="spbook" style="flex:0 1 260px"></select>
+    chapter <input class="txt" id="spch" placeholder="12, epilogue, or empty if not sure" style="width:230px">
+    <button class="good" onclick="wrapSpoiler()">Wrap the selected text</button>
+    <span class="muted">Then press Save.</span>
+  </div>
+</div>
+<div id="tplbox">
+  <b>New Knowledge Base file from a template</b>
+  <label>Template <select id="tplid" onchange="tplChanged()"></select></label>
+  <label id="tplname-l">Name <input class="txt" id="tplname" placeholder="e.g. Elias Ashcombe"></label>
+  <label id="tplbook-l">Book <select id="tplbook"></select></label>
+  <label id="tplch-l">Chapter <input class="txt" id="tplch" placeholder="number, prologue or epilogue"></label>
+  <div class="muted" id="tplwhere"></div>
+  <div class="row"><button class="primary" onclick="createFromTemplate()">Create and open</button><button onclick="closeTemplate()">Cancel</button></div>
+</div>
+<div id="designer" role="dialog" aria-label="Post picture designer" data-testid="designer">
+  <div id="dz-top">
+    <h2 id="dz-title">Post picture</h2>
+    <input id="dz-name" data-testid="dz-name" aria-label="Picture name" placeholder="Name (for the saved folder)" style="display:none; width: 200px">
+    <select id="dz-layout" aria-label="Layout" onchange="dzSwitchLayout(this.value)"></select>
+    <span class="seg" role="group" aria-label="Size"><button type="button" id="dz-s45" class="on" onclick="dzSize('4:5')">4:5 feed</button><button type="button" id="dz-s916" onclick="dzSize('9:16')">9:16 tall</button></span>
+    <button type="button" onclick="dzUndo()" title="Undo (Ctrl+Z)">Undo</button>
+    <button type="button" id="dz-aibtn" onclick="dzAi()">Let the AI choose again</button>
+    <span style="flex:1"></span>
+    <button type="button" onclick="dzShowSaveLayout()">Save as layout</button>
+    <button type="button" class="primary" onclick="dzSave()" data-testid="designer-save">Save picture</button>
+    <button type="button" onclick="dzClose()">Close</button>
+  </div>
+  <div id="dz-body">
+    <div id="dz-stagewrap"><div id="dz-busy" aria-live="polite"></div>
+      <div id="dz-stage"><img id="dz-img" alt="Post picture preview"><div id="dz-boxes"></div></div></div>
+    <div id="dz-side">
+      <div id="dz-status" class="muted" aria-live="polite"></div>
+      <div id="dz-savelayout" style="display:none;flex-direction:column;gap:6px">
+        <div class="ppsec">Save as layout</div>
+        <label>Name <input id="dz-lname" class="txt" placeholder="e.g. Moody quote"></label>
+        <label>When should the AI use it? <input id="dz-lwhen" class="txt" placeholder="e.g. For short teaser quotes"></label>
+        <div class="muted">Pictures become empty slots; the AI fills them next time. Each size is saved as it is now.</div>
+        <div class="dzrow"><button type="button" class="primary" onclick="dzSaveLayout()">Save layout</button><button type="button" onclick="dzHideSaveLayout()">Cancel</button></div>
+      </div>
+      <div class="ppsec">Video (9:16)</div>
+      <div class="muted">Characters always stay still. The scene around them moves in a 10-second loop.</div>
+      <label>Background <select id="dz-vbg" onchange="dzMotion('background',this.value)"><option value="zoom">Slow zoom</option><option value="pan">Slow drift</option><option value="none">Still</option></select></label>
+      <label>Effect 1 <select id="dz-vpart" onchange="dzEffect(1,this.value)"></select></label>
+      <div class="dzrow"><label class="inline"><input type="checkbox" id="dz-vown1" onchange="dzColour(1)"> Own colour</label><input type="color" id="dz-vcol1" onchange="dzColour(1,true)" aria-label="Effect 1 colour"></div>
+      <label>Effect 2 <select id="dz-vpart2" onchange="dzEffect(2,this.value)"></select></label>
+      <div class="dzrow"><label class="inline"><input type="checkbox" id="dz-vown2" onchange="dzColour(2)"> Own colour</label><input type="color" id="dz-vcol2" onchange="dzColour(2,true)" aria-label="Effect 2 colour"></div>
+      <label class="inline"><input type="checkbox" id="dz-vflick" onchange="dzMotion('flicker',this.checked)"> Flickering light</label>
+      <label class="inline"><input type="checkbox" id="dz-vheart" onchange="dzMotion('heartbeat',this.checked)"> Heartbeat (edges darken in a heartbeat rhythm)</label>
+      <label class="inline"><input type="checkbox" id="dz-vred" onchange="dzMotion('red_glow',this.checked)"> Red glow pulse</label>
+      <div class="muted">Text effects: select a text box and use its In videos settings.</div>
+      <label>Length <select id="dz-vlen" onchange="dzMotion('seconds',Number(this.value))"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60" selected>60 seconds</option></select></label>
+      <div class="dzrow"><button type="button" onclick="dzVideo()" data-testid="make-video">Make video</button><button type="button" onclick="dzStopVideo()">Stop</button></div>
+      <div id="dz-vstatus" class="muted" aria-live="polite"></div>
+      <div class="ppsec">Layers <span class="muted">(top = front)</span></div>
+      <div id="dz-layers"></div>
+      <div class="dzrow"><button type="button" onclick="dzAddText()">Add text</button>
+        <select id="dz-addkind" aria-label="Picture kind"><option value="element">Element</option><option value="character">Character</option><option value="cover">Book cover</option><option value="crest">Emblem</option><option value="background">Background</option><option value="logo">Logo</option><option value="author">Author photo</option></select>
+        <button type="button" onclick="dzAddPicture()">Add picture</button></div>
+      <div id="dz-props"></div>
+    </div>
+  </div>
+  <div id="dz-pick" role="dialog" aria-label="Choose a picture"><div class="toolbar"><h3 style="margin:0;flex:1" id="dz-picktitle">Choose a picture</h3><button type="button" onclick="dzClosePick()">Close</button></div><div class="grid" id="dz-pickgrid"></div></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const api = () => window.pywebview.api;
+const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+let wsKind = null, wsFilePath = "", wsFiles = [];   // workshop that is running, and the file(s) it writes
+let curPath = "", curId = null, items = [], edPath = "", thumbToken = 0;
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 3500); }
+function reportError(msg) { try { window.pywebview.api.log_js_error(String(msg)); } catch (e) {} }
+window.onerror = (m, src, line) => reportError(`${m} (line ${line})`);
+window.addEventListener("unhandledrejection", ev => reportError("Unhandled: " + ev.reason));
+async function safe(fn) { try { return await fn(); } catch (e) { toast("Error: " + e + " (see logs/errors.txt)"); console.error(e); reportError(e); } }
+
+window.addEventListener("pywebviewready", async () => { await loadStats(); await loadDir(""); await loadCats(); });
+
+function showTab(name) {
+  for (const n of ["library", "review", "search", "chat", "layouts", "books", "drafts", "workshops"]) {
+    document.getElementById("view-" + n).classList.toggle("active", n === name);
+    document.getElementById("tab-" + n).classList.toggle("active", n === name);
+  }
+  if (name === "review") { loadCats().then(loadReview); }
+  if (name === "books") { loadBooks(); }
+  if (name === "drafts") { loadDrafts(); }
+  if (name === "layouts") { loadGallery(); }
+  if (name === "chat" || name === "workshops") placeChat(name);
+  if (name === "workshops") loadWsFile();
+}
+
+/* There is one conversation, so one chat panel: it is shown on whichever of Chat / Workshops is open. */
+function placeChat(tab) {
+  const pane = document.getElementById("chatpane"), inWs = tab === "workshops" && !!wsKind;
+  const home = document.getElementById(inWs ? "wsstage" : "chatslot");
+  if (pane.parentElement !== home) home.appendChild(pane);
+  document.getElementById("wsintro").style.display = wsKind ? "none" : "";
+  document.querySelectorAll(".wsitem").forEach(e => e.classList.toggle("active", e.id === "ws-" + wsKind));
+  const t = document.getElementById("thread"); t.scrollTop = t.scrollHeight;
+}
+
+/* Right-hand panel on Workshops: what is saved now in the running workshop's file(s). */
+async function loadWsFile() {
+  const box = document.getElementById("wsfile");
+  if (!wsKind) { box.style.display = "none"; return; }
+  const kind = wsKind, folder = wsFilePath.split("/").slice(0, -1).join("/");
+  let files = [];
+  const want = wsFiles.length ? wsFiles : [wsFilePath];
+  for (const fold of [...new Set(want.map(p => p.split("/").slice(0, -1).join("/")))]) {
+    try {                                     // the folder does not exist until something has been saved
+      const d = await api().list_dir(fold);
+      files = files.concat(d.files.filter(f => f.kind === "md" && (kind === "captions" || want.includes(f.path))));
+    } catch (e) {}
+  }
+  let h = `<h3>${kind === "captions" ? "Your caption files" : kind === "look" ? "Your colours and fonts files" : "Your " + kind + " file"}</h3>
+    <div class="muted">Shows what is saved. It changes when you write up the workshop.</div>`;
+  for (const f of files) {
+    const text = await safe(() => api().read_text(f.path));
+    if (text === undefined) continue;
+    h += `${swatches(text)}<pre>${esc(text.replace(/^---[\s\S]*?\n---\n/, "").replace(/<!--[\s\S]*?-->\n?/g, ""))}</pre>
+      <button class="copybtn" data-p="${esc(f.path)}" onclick="openFile(this.dataset.p,'md')">Open ${esc(f.name)} to edit</button>`;
+  }
+  if (!files.length) h += `<p class="muted">Nothing saved yet.</p>`;
+  if (kind !== wsKind) return;
+  box.innerHTML = h; box.style.display = "block";
+}
+
+async function loadStats() {
+  const o = await safe(() => api().overview());
+  if (!o) return;
+  document.getElementById("stats").textContent =
+    `${o.images} images: ${o.pending} pending, ${o.generated} to review, ${o.approved} approved\n${o.kb} KB files, ${o.marketing} marketing files`;
+}
+
+async function doRescan() {
+  const r = await safe(() => api().rescan());
+  if (!r) return;
+  toast(`Rescan: ${r.added} added, ${r.moved} moved, ${r.changed} changed, ${r.removed} removed`);
+  await loadStats(); await loadDir(curPath);
+}
+
+/* ---------- library ---------- */
+async function loadDir(path) {
+  const d = await safe(() => api().list_dir(path));
+  if (!d) return;
+  curPath = d.path;
+  const parts = d.path ? d.path.split("/") : [];
+  let html = `<span class="crumb" onclick="loadDir('')">Workspace</span>`;
+  let acc = "";
+  for (const p of parts) { acc += (acc ? "/" : "") + p; html += ` / <span class="crumb" data-p="${esc(acc)}" onclick="loadDir(this.dataset.p)">${esc(p)}</span>`; }
+  document.getElementById("crumbs").innerHTML = html;
+  const grid = document.getElementById("grid");
+  let g = "";
+  for (const f of d.folders) g += `<div class="card" data-p="${esc(f.path)}" onclick="loadDir(this.dataset.p)"><div class="ph">${ic("folder2")}</div>${esc(f.name)}<br><span class="muted">${f.count} files</span></div>`;
+  for (const f of d.files) {
+    const icon = ic(f.kind === "font" ? "fonts" : f.kind === "md" ? "file-earmark-text" : "file-earmark");
+    const thumb = f.kind === "image" ? `<img data-thumb="${esc(f.path)}" alt="">` : `<div class="ph">${icon}</div>`;
+    const badge = f.status ? `<br><span class="badge ${f.status}">${f.status}</span>` : "";
+    g += `<div class="card" data-p="${esc(f.path)}" data-k="${f.kind}" onclick="openFile(this.dataset.p, this.dataset.k)">${thumb}${esc(f.name)}${badge}</div>`;
+  }
+  grid.innerHTML = g || `<p class="muted">Empty folder.</p>`;
+  const imgs = [...grid.querySelectorAll("img[data-thumb]")];
+  const token = ++thumbToken;
+  (async () => {                       // one at a time, so the window never gets flooded
+    for (const img of imgs) {
+      if (token !== thumbToken) return;
+      try { const u = await api().thumb(img.dataset.thumb); if (u) img.src = u; else img.style.visibility = "hidden"; } catch (e) {}
+    }
+  })();
+}
+
+async function openFile(path, kind) {
+  if (kind === "md") {
+    const t = await safe(() => api().read_text(path));
+    if (t === undefined) return;
+    showEditor(path, t, false);
+  } else if (kind === "image" || kind === "font") {
+    const id = await safe(() => api().review_by_path(path));
+    if (id) { showTab("review"); document.getElementById("fstatus").value = "all"; document.getElementById("fcat").value = "all"; await loadReview(); openAsset(id); }
+    else toast("Not in the database yet. Press Rescan.");
+  }
+}
+function showEditor(path, text, readOnly) {
+  edPath = readOnly ? "" : path;
+  document.getElementById("edtitle").textContent = path + (readOnly ? " (read only)" : "");
+  const ta = document.getElementById("edtext"); ta.value = text; ta.readOnly = !!readOnly;
+  document.getElementById("edsave").style.display = readOnly ? "none" : "";
+  const kb = !readOnly && path.startsWith("Knowledge Base/");
+  document.getElementById("edspoil").style.display = kb ? "" : "none";
+  document.getElementById("spbar").style.display = "none";
+  document.getElementById("editor").style.display = "flex";
+}
+function closeEditor() { document.getElementById("editor").style.display = "none"; }
+async function showGuide() {
+  const t = await safe(() => api().template_guide());
+  if (t !== undefined) showEditor("How to build your knowledge base", t, true);
+}
+async function toggleSpoilerBar() {
+  const bar = document.getElementById("spbar");
+  if (bar.style.display === "flex") { bar.style.display = "none"; return; }
+  const r = await safe(() => api().templates());
+  if (!r) return;
+  document.getElementById("spbook").innerHTML = r.books.map(b => `<option>${esc(b)}</option>`).join("") +
+    `<option value="*">Never share (not in a released book yet)</option>`;
+  bar.style.display = "flex";
+}
+function wrapSpoiler() {
+  const ta = document.getElementById("edtext"), v = ta.value;
+  let a = ta.selectionStart, b = ta.selectionEnd;
+  if (a === b) { toast("Select the spoiler text in the editor first."); return; }
+  while (b > a && /\s/.test(v[b - 1])) b--;
+  while (a < b && /\s/.test(v[a])) a++;
+  const book = document.getElementById("spbook").value, ch = document.getElementById("spch").value.trim().toLowerCase();
+  if (ch && !/^(\d+|epilogue|prologue)$/.test(ch)) { toast("Chapter: a number, epilogue, prologue, or leave it empty."); return; }
+  const where = ch === "" ? "" : ch === "epilogue" ? ", epilogue" : ch === "prologue" ? ", chapter 0" : ", chapter " + ch;
+  const tag = book === "*" ? "[spoiler]" : `[spoiler: ${book}${where}]`;
+  const before = v.slice(0, a), mid = v.slice(a, b), after = v.slice(b);
+  const pre = (before === "" || before.endsWith("\n")) ? before : before.replace(/[ \t]+$/, "") + "\n";
+  const post = (after === "" || after.startsWith("\n")) ? after : "\n" + after.replace(/^[ \t]+/, "");
+  ta.value = pre + tag + "\n" + mid + "\n[/spoiler]" + post;
+  toast("Marked. Press Save to keep it.");
+}
+async function saveEditor() {
+  const ok = await safe(() => api().save_text(edPath, document.getElementById("edtext").value));
+  if (ok) { toast("Saved"); await loadStats(); await loadWsFile(); }
+}
+function newFolder() {
+  const nf = document.getElementById("nf");
+  nf.style.display = nf.style.display === "none" ? "inline" : "none";
+  document.getElementById("nfname").value = "";
+  document.getElementById("nfname").focus();
+}
+async function createFolder() {
+  const name = document.getElementById("nfname").value;
+  if (!name.trim()) return;
+  const r = await safe(() => api().make_folder(curPath, name));
+  if (r && !r.ok) toast(r.error);
+  else { document.getElementById("nf").style.display = "none"; await loadDir(curPath); }
+}
+async function addFiles() {
+  const r = await safe(() => api().add_files(curPath));
+  if (!r) return;
+  if (!r.ok) { toast(r.error); return; }
+  let m = `Added ${r.added} file(s).`;
+  if (r.rejected && r.rejected.length) m += ` Not allowed in this folder: ${r.rejected.join(", ")}`;
+  toast(m);
+  await loadStats(); await loadDir(curPath);
+}
+function openExplorer() { safe(() => api().open_in_explorer(curPath)); }
+
+/* ---------- chat ---------- */
+let chatId = null, chatTimer = null, clockTimer = null, chatBusy = false, chatStart = 0, gotText = false;
+let curBubble = null, curThink = null, curMeta = null, curRaw = "";
+
+function md(src) {                     // small markdown renderer: headings, bold, italic, code, lists
+  const e = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = t => e(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+                          .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
+  let html = "", inCode = false, code = [], list = null;
+  const closeList = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const line of src.replace(/\r/g, "").split("\n")) {
+    if (line.trim().startsWith("```")) {
+      if (inCode) { html += `<pre class="code">${e(code.join("\n"))}</pre>`; code = []; inCode = false; }
+      else { closeList(); inCode = true; }
+      continue;
+    }
+    if (inCode) { code.push(line); continue; }
+    let m;
+    if ((m = line.match(/^(#{1,4})\s+(.*)/))) { closeList(); html += `<div class="h">${inline(m[2])}</div>`; }
+    else if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; } html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { closeList(); html += "<ol>"; list = "ol"; } html += `<li>${inline(m[1])}</li>`; }
+    else if (!line.trim()) { closeList(); html += `<div class="sp"></div>`; }
+    else { closeList(); html += `<div>${inline(line)}</div>`; }
+  }
+  if (inCode) html += `<pre class="code">${e(code.join("\n"))}</pre>`;
+  closeList();
+  return html;
+}
+function addEl(tag, cls) {
+  const d = document.createElement(tag); d.className = cls;
+  const t = document.getElementById("thread"); t.appendChild(d); t.scrollTop = t.scrollHeight; return d;
+}
+function chk(id) { return document.getElementById(id).checked; }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copied"); return; } catch (e) {}
+  const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove(); toast(ok ? "Copied" : "Could not copy: select the text and press Ctrl+C");
+}
+function tick() {
+  const s = Math.round((Date.now() - chatStart) / 1000);
+  const el = curMeta && curMeta.querySelector(".clock");
+  if (el) el.textContent = (gotText ? "Writing" : "Reading") + "... " + s + " s";
+}
+async function sendChat(textOverride) {
+  if (chatBusy) { toast("Wait for the answer to finish, or press Stop."); return; }
+  const box = document.getElementById("cmsg"), msg = (textOverride || box.value).trim();
+  if (!msg) return;
+  const r = await safe(() => api().chat_start(msg, { think: chk("opt-think"), notes: chk("opt-notes"), spoilers: chk("opt-spoilers") }));
+  if (!r) return;
+  if (!textOverride) box.value = "";
+  const empty = document.getElementById("chatempty"); if (empty) empty.remove();
+  addEl("div", "bubble user").textContent = msg;
+  curUserMsg = msg;
+  curThink = null;
+  if (r.info.think) { curThink = addEl("details", "think"); curThink.innerHTML = "<summary>Thinking...</summary><pre></pre>"; }
+  curBubble = addEl("div", "bubble assistant"); curRaw = ""; gotText = false;
+  curBubble.innerHTML = '<span class="muted">...</span>';
+  curMeta = addEl("div", "cmeta");
+  const nts = r.info.notes || [];
+  curMeta.innerHTML = '<span class="clock"></span>' + (nts.length
+    ? `<details><summary>Notes used (${nts.length}): ${esc(r.info.how)}; about ${r.info.tokens} tokens in total, about ${r.info.read_seconds} s to read</summary>${nts.map(n => `<div><b>${esc(n.label)}</b></div><pre>${esc(n.text)}</pre>`).join("")}</details>`
+    : '<div>No notes attached</div>') + ((r.info.notices || []).length ? `<div><b>${esc(r.info.notices.join(" "))}</b></div>` : "");
+  chatId = r.id; chatBusy = true; chatStart = Date.now();
+  chatTimer = setInterval(pollChat, 700); clockTimer = setInterval(tick, 1000); tick();
+}
+async function pollChat() {
+  const r = await safe(() => api().chat_poll(chatId));
+  if (!r) return;
+  const t = document.getElementById("thread"), atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+  if (r.text) { gotText = true; curRaw = r.text; curBubble.innerHTML = md(r.text); }
+  if (curThink && r.thinking) curThink.querySelector("pre").textContent = r.thinking;
+  if (r.error) curBubble.insertAdjacentHTML("beforeend", `<div><b>Error: ${esc(r.error)}</b></div>`);
+  if (r.done) {
+    clearInterval(chatTimer); clearInterval(clockTimer); chatBusy = false;
+    const secs = Math.round((Date.now() - chatStart) / 1000);
+    if (!r.text && !r.error) curBubble.textContent = "(no answer)";
+    if (curThink) curThink.querySelector("summary").textContent = "Thinking (done)";
+    const clock = curMeta.querySelector(".clock"); if (clock) clock.textContent = `Done in ${secs} s`;
+    if (r.stats) curMeta.insertAdjacentHTML("beforeend", `<div>Read ${r.stats.read_tokens} tokens (${r.stats.cached} cached) in ${r.stats.read_s} s; wrote ${r.stats.write_tokens} tokens at ${r.stats.write_tps}/s</div>`);
+    const row = document.createElement("div");
+    if (r.text) { const b = document.createElement("button"); b.className = "copybtn"; b.textContent = "Copy answer"; const raw = curRaw; b.onclick = () => copyText(raw); row.appendChild(b); }
+    if (r.text && !wsKind && curUserMsg) {
+      const p = document.createElement("button"); p.className = "copybtn"; p.style.marginLeft = "6px"; p.textContent = "Make this a post";
+      const q = curUserMsg, a = curRaw; p.onclick = () => openPost(q, a); row.appendChild(p);
+    }
+    if (r.cut) { const c = document.createElement("button"); c.className = "copybtn"; c.style.marginLeft = "6px"; c.textContent = "Cut off at the length limit: Continue"; c.onclick = () => { c.remove(); sendChat("Please continue."); }; row.appendChild(c); }
+    curMeta.appendChild(row);
+    if (r.saved) {
+      loadWsFile();
+      curMeta.insertAdjacentHTML("beforeend", `<div><b>Saved as a draft: ${esc(r.saved)}.</b> The AI will not use it until you approve it.${r.backup ? ` Your old file was moved to ${esc(r.backup)}.` : ""}${r.cut ? " The write-up hit the length limit, so check the end of it." : ""}</div>`);
+      const g = document.createElement("button"); g.className = "copybtn"; g.textContent = "Go to Drafts to check"; g.onclick = () => showTab("drafts");
+      curMeta.appendChild(g);
+    }
+  }
+  if (atBottom) t.scrollTop = t.scrollHeight;
+}
+/* ---------- create a post (panel beside the chat) ---------- */
+let postJobId = null, curUserMsg = "", post = { captions: {}, images: [], candidates: [] }, platforms = [];
+const CAPTION_RE = /\b(captions?|posts?|reels?|tiktoks?|instagram|insta|ig|facebook|fb|youtube|shorts)\b/i;
+const PLAT_WORDS = { Facebook: /\b(facebook|fb)\b/i, Instagram: /\b(instagram|insta|ig)\b/i, TikTok: /\b(tik ?tok)\b/i, YouTube: /\b(youtube|shorts|yt)\b/i };
+async function openPost(userMsg, answer) {
+  if (!platforms.length) platforms = await safe(() => api().post_platforms()) || [];
+  const named = platforms.filter(p => PLAT_WORDS[p] && PLAT_WORDS[p].test(userMsg));
+  const isCaption = CAPTION_RE.test(userMsg) && named.length > 0;
+  post = { captions: {}, images: [], candidates: [] };
+  if (dzMode === "alone") { dzPostD = null; dzPostHist = []; } else { D = null; dzHist = []; }   // a new post: no design yet
+  document.getElementById("pp-title").value = "";
+  document.getElementById("pp-elprompt").value = "";
+  document.getElementById("pp-elstatus").textContent = ""; document.getElementById("pp-elresult").innerHTML = "";
+  document.getElementById("pp-idea").value = isCaption ? userMsg : answer;      // a caption answer: the request is the idea
+  if (isCaption) named.forEach(p => post.captions[p] = answer);
+  document.getElementById("pp-plats").innerHTML = platforms.map(p =>
+    `<label><input type="checkbox" value="${esc(p)}" ${named.includes(p) ? "checked" : ""} onchange="drawCaptions()"> ${esc(p)}</label>`).join("");
+  document.getElementById("pp-status").textContent = chk("opt-spoilers")
+    ? "Include spoilers is ticked: check the idea has nothing from unreleased chapters. (Captions are written without spoilers.)" : "";
+  drawCaptions(); drawImages();
+  document.getElementById("postpanel").classList.add("open");
+}
+function closePost() { document.getElementById("postpanel").classList.remove("open"); }
+function ticked() { return [...document.querySelectorAll("#pp-plats input:checked")].map(i => i.value); }
+function drawCaptions() {
+  document.querySelectorAll("#pp-caps textarea").forEach(t => post.captions[t.dataset.p] = t.value);
+  document.getElementById("pp-caps").innerHTML = ticked().map(p => `<div class="ppcap"><div class="row2"><b style="flex:1">${esc(p)}</b>
+      <button type="button" class="copybtn" data-p="${esc(p)}" onclick="writeCaption(this.dataset.p)">${post.captions[p] ? "Rewrite" : "Write"}</button>
+      <button type="button" class="copybtn" data-p="${esc(p)}" onclick="copyText(document.querySelector('#pp-caps textarea[data-p=&quot;'+this.dataset.p+'&quot;]').value)">Copy</button></div>
+      <textarea rows="6" data-p="${esc(p)}" aria-label="${esc(p)} caption" placeholder="Press Write, or type your own"></textarea></div>`).join("")
+    || '<div class="muted">Tick the platforms this post is for.</div>';
+  document.querySelectorAll("#pp-caps textarea").forEach(t => t.value = post.captions[t.dataset.p] || "");
+}
+function runJob(r, onText, statusEl) {           // polls a model job started by the post panel; resolves when done
+  return new Promise(resolve => {
+    chatBusy = true; postJobId = r.id; const st = Date.now(), status = statusEl || document.getElementById("pp-status");
+    const timer = setInterval(async () => {
+      const p = await safe(() => api().chat_poll(r.id));
+      if (!p) { clearInterval(timer); chatBusy = false; resolve(null); return; }
+      if (onText) onText(p.text);
+      status.textContent = status.dataset.what + ` ${Math.round((Date.now() - st) / 1000)} s`;
+      if (p.done) { clearInterval(timer); chatBusy = false; status.textContent = p.error ? "Error: " + p.error : ""; resolve(p); }
+    }, 700);
+  });
+}
+async function writeCaption(p) {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const idea = document.getElementById("pp-idea").value;
+  const r = await safe(() => api().post_caption_start(idea, p));
+  if (!r) return;
+  const status = document.getElementById("pp-status");
+  status.dataset.what = `Writing the ${p} caption (about ${r.info.read_seconds} s to read, then writing)...`;
+  const box = () => document.querySelector(`#pp-caps textarea[data-p="${p}"]`);
+  const res = await runJob(r, t => { const b = box(); if (b) b.value = t; });
+  if (res && !res.error) { post.captions[p] = res.text.trim(); const b = box(); if (b) b.value = post.captions[p]; drawCaptions(); }
+}
+async function writeAllCaptions() {
+  drawCaptions();
+  const todo = ticked().filter(p => !(post.captions[p] || "").trim());
+  if (!todo.length) { toast(ticked().length ? "Every ticked platform has a caption. Use Rewrite to replace one." : "Tick a platform first."); return; }
+  for (const p of todo) { await writeCaption(p); }
+}
+async function suggestImages() {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const idea = document.getElementById("pp-idea").value;
+  const status = document.getElementById("pp-status");
+  const r = await safe(() => api().post_images_start(idea));
+  if (!r) return;
+  post.candidates = r.candidates || [];
+  if (!r.id) { status.textContent = r.error; drawImages(); return; }
+  status.dataset.what = `The model is choosing from ${post.candidates.length} matching images...`;
+  const res = await runJob(r);
+  if (!res) return;
+  post.images = (res.picks || []).slice(0, 1).map(x => ({ ...x }));
+  if (!post.images.length && !res.error) { status.textContent = "The model's choice could not be read: pick from the matches below."; document.getElementById("pp-more").open = true; }
+  drawImages();
+}
+function imgRow(im, i, chosen) {
+  return `<div class="ppimg"><img alt="" data-thumb="${esc(im.rel_path)}"><div class="t"><b>${esc(im.filename)}</b>
+    <div class="muted">${esc(chosen ? (im.why || im.description || "") : (im.description || ""))}</div></div><div class="b">
+    ${chosen ? `<button type="button" onclick="removeImg(${i})">Remove</button>`
+             : `<button type="button" onclick="addImg(${i})">Use this</button>`}</div></div>`;
+}
+function drawImages() {
+  const chosenIds = new Set(post.images.map(x => x.id));
+  document.getElementById("pp-chosen").innerHTML = post.images.map((im, i) => imgRow(im, i, true)).join("") || '<div class="muted">No image chosen yet.</div>';
+  document.getElementById("pp-cands").innerHTML = post.candidates.map((c, i) => chosenIds.has(c.id) ? "" : imgRow(c, i, false)).join("") || '<div class="muted">No other matches.</div>';
+  document.querySelectorAll("#postpanel img[data-thumb]").forEach(async img => {
+    try { const u = await api().thumb(img.dataset.thumb); if (u) img.src = u; else img.style.visibility = "hidden"; } catch (e) { img.style.visibility = "hidden"; }
+  });
+}
+function removeImg(i) { post.images.splice(i, 1); drawImages(); }
+function addImg(i) { post.images = [{ ...post.candidates[i], why: "" }]; drawImages(); }       // one image per post: replaces
+async function writeElementPrompt() {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const r = await safe(() => api().element_prompt_start(document.getElementById("pp-idea").value));
+  if (!r) return;
+  const box = document.getElementById("pp-elprompt"), status = document.getElementById("pp-status");
+  status.dataset.what = `Writing the element prompt (about ${r.info.read_seconds} s to read, then writing)...`;
+  const res = await runJob(r, t => { box.value = t; });
+  if (res && !res.error) box.value = res.text;
+}
+async function makeElement() {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const r = await safe(() => api().element_generate_start(document.getElementById("pp-elprompt").value));
+  if (!r) return;
+  const status = document.getElementById("pp-elstatus"), result = document.getElementById("pp-elresult");
+  result.innerHTML = "";
+  chatBusy = true; postJobId = r.id;
+  const timer = setInterval(async () => {
+    const p = await safe(() => api().chat_poll(r.id));
+    if (!p) { clearInterval(timer); chatBusy = false; return; }
+    status.textContent = `${p.stage || "Working"}... ${p.seconds || 0} s`;
+    if (!p.done) return;
+    clearInterval(timer); chatBusy = false;
+    if (p.error) { status.textContent = "Error: " + p.error; return; }
+    if (!p.path) { status.textContent = `Stopped after ${p.seconds} s.`; return; }
+    status.textContent = `Made in ${p.seconds} s. Saved to ${p.path}`;
+    const src = await safe(() => api().thumb(p.path, 320));
+    result.innerHTML = src ? `<img alt="New element" src="${src}" style="max-width:100%;border-radius:6px">` : "";
+  }, 2000);
+}
+async function savePost() {
+  drawCaptions();
+  const caps = {}; ticked().forEach(p => { if ((post.captions[p] || "").trim()) caps[p] = post.captions[p]; });
+  const r = await safe(() => api().post_save({ title: document.getElementById("pp-title").value, idea: document.getElementById("pp-idea").value,
+    captions: caps, image: post.images.length ? { rel_path: post.images[0].rel_path, why: post.images[0].why || "" } : null }));
+  if (r && r.ok) { toast("Saved: " + r.path); document.getElementById("pp-status").textContent = "Saved to " + r.path; }
+}
+function stopChat() { if (chatId) safe(() => api().chat_stop(chatId)); if (postJobId) safe(() => api().chat_stop(postJobId)); }
+async function newConversation() {
+  if (chatBusy) { toast("Press Stop first."); return; }
+  await safe(() => api().chat_reset());
+  wsKind = null;
+  document.getElementById("wsbar").style.display = "none";
+  if (document.getElementById("view-workshops").classList.contains("active")) placeChat("workshops");
+  loadWsFile();
+  document.getElementById("thread").innerHTML = `<div class="muted" id="chatempty">New conversation. Chat about anything.</div>`;
+}
+async function startWorkshop(kind) {
+  if (kind === wsKind) return;                 // already running: do not restart and lose the answers
+  if (chatBusy) { toast("Press Stop first."); return; }
+  const r = await safe(() => api().workshop_start(kind));
+  if (!r) return;
+  wsKind = kind; wsFilePath = r.file; wsFiles = r.files || [];
+  document.getElementById("wsname").textContent = r.label;
+  document.getElementById("wsbar").style.display = "flex";
+  document.getElementById("thread").innerHTML = "";
+  if (r.exists) addEl("div", "cmeta").textContent = r.label === "Caption workshop"
+    ? "You already have caption files. When the new draft is saved, they are moved to Output\\Old Branding (not deleted), and caption rules are off until you approve the draft."
+    : r.label === "Brand look workshop"
+    ? "You already have a colours or fonts file. When the new drafts are saved, the old files are moved to Output\\Old Branding (not deleted), and the designer uses the app's own colours and fonts until you approve the drafts."
+    : `You already have ${r.file}. When the new draft is saved, the old file is moved to Output\\Old Branding (not deleted).`;
+  addEl("div", "bubble assistant").innerHTML = md(r.opening);
+  showTab("workshops");
+  document.getElementById("cmsg").focus();
+}
+async function writeUp() {
+  if (chatBusy) { toast("Wait for the answer to finish, or press Stop."); return; }
+  const r = await safe(() => api().workshop_finish());
+  if (!r) return;
+  addEl("div", "cmeta").textContent = `Writing up your answers as ${r.file} (about ${r.info.tokens} tokens to read, then a few minutes of writing)...`;
+  curThink = null;
+  curBubble = addEl("div", "bubble assistant"); curRaw = ""; gotText = false;
+  curBubble.innerHTML = '<span class="muted">...</span>';
+  curMeta = addEl("div", "cmeta"); curMeta.innerHTML = '<span class="clock"></span>';
+  chatId = r.id; chatBusy = true; chatStart = Date.now();
+  chatTimer = setInterval(pollChat, 700); clockTimer = setInterval(tick, 1000); tick();
+}
+async function saveChat() {
+  const r = await safe(() => api().chat_save());
+  if (r) toast(r.ok ? "Saved to " + r.path : r.error);
+}
+async function unloadModel() { const ok = await safe(() => api().unload_model()); if (ok) toast("Model unloaded"); }
+
+/* ---------- templates ---------- */
+let tplBooks = [];
+async function openTemplate() {
+  const r = await safe(() => api().templates());
+  if (!r) return;
+  tplBooks = r.books;
+  document.getElementById("tplid").innerHTML = r.templates.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join("");
+  document.getElementById("tplbook").innerHTML = r.books.map(b => `<option>${esc(b)}</option>`).join("");
+  document.getElementById("tplname").value = ""; document.getElementById("tplch").value = "";
+  tplChanged();
+  document.getElementById("tplbox").style.display = "flex";
+}
+function tplChanged() {
+  const id = document.getElementById("tplid").value, ch = id === "chapter";
+  document.getElementById("tplname-l").style.display = ch ? "none" : "";
+  document.getElementById("tplbook-l").style.display = ch ? "" : "none";
+  document.getElementById("tplch-l").style.display = ch ? "" : "none";
+  const inKb = curPath.startsWith("Knowledge Base/") && id !== "book";
+  document.getElementById("tplwhere").textContent = inKb ? `It will be made in the folder you have open: ${curPath}`
+    : "It will be made in the standard folder inside Knowledge Base (open a Knowledge Base folder first to choose another).";
+  if (ch && !tplBooks.length) document.getElementById("tplwhere").textContent = "Make a Book first (its chapters need it).";
+}
+function closeTemplate() { document.getElementById("tplbox").style.display = "none"; }
+async function createFromTemplate() {
+  const id = document.getElementById("tplid").value;
+  const r = await safe(() => api().new_from_template(id, document.getElementById("tplname").value,
+    document.getElementById("tplbook").value || "", document.getElementById("tplch").value, curPath));
+  if (!r) return;
+  if (!r.ok) { toast(r.error); return; }
+  closeTemplate(); toast("Created " + r.path);
+  await loadStats();
+  const folder = r.path.split("/").slice(0, -1).join("/");
+  await loadDir(folder);
+  openFile(r.path, "md");
+}
+
+/* ---------- books and spoilers ---------- */
+async function loadBooks() {
+  const r = await safe(() => api().books_status());
+  if (!r) return;
+  document.getElementById("today").textContent = r.today;
+  let h = "";
+  if (!r.books.length) h += `<p class="muted">No book files found. Make one with Library > New from template > Book (it needs "type: book" at the top).</p>`;
+  r.books.forEach((b, i) => {
+    const out = b.chapters.filter(c => c.released).length;
+    h += `<div class="bookcard"><b>${esc(b.name)}</b> <span class="muted">${esc(b.file)}</span>
+      <div class="row">Status <select id="bs${i}" style="flex:0 0 150px" onchange="document.getElementById('bu${i}').disabled=this.value!=='releasing'">
+        ${["published", "releasing", "unreleased"].map(s => `<option ${s === b.status ? "selected" : ""}>${s}</option>`).join("")}</select>
+        Released up to chapter <input class="txt" id="bu${i}" value="${esc(b.upto)}" style="width:70px" ${b.status !== "releasing" ? "disabled" : ""}>
+        <button class="primary" data-n="${esc(b.name)}" onclick="saveBook(this.dataset.n, ${i})">Save</button>
+        <span class="muted">${b.chapters.length} chapter files, ${out} released</span></div>
+      <details><summary class="muted" style="cursor:pointer;margin-top:6px">Chapters and release dates</summary>
+      <table class="chs">${b.chapters.map(c => `<tr><td>${esc(c.title)}</td>
+        <td class="${c.released ? "ok" : "held"}">${c.released ? "released" : "held back"}</td>
+        <td>release date <input class="txt" type="date" value="${esc(c.date)}" data-f="${esc(c.file)}" onchange="saveChDate(this)" style="padding:2px 4px"></td>
+        <td><button class="copybtn" data-p="${esc(c.file)}" onclick="openFile(this.dataset.p,'md')">Open</button></td></tr>`).join("")}</table></details></div>`;
+  });
+  const held = r.tags.filter(t => !t.released), bad = r.tags.filter(t => !t.known);
+  h += `<h3>Spoiler tags in your notes (${r.tags.length}, ${held.length} held back)</h3>`;
+  if (bad.length) h += `<p class="held">These tags name a book that has no book file (check the spelling): ${[...new Set(bad.map(t => t.where))].map(esc).join("; ")}</p>`;
+  h += r.tags.map(t => `<div class="tagrow"><span class="${t.released ? "ok" : "held"}">${t.released ? "released" : "held back"}</span>
+      &nbsp;${esc(t.where)} &nbsp;<b>${esc(t.entity)}</b> > ${esc(t.title)}
+      <button class="copybtn" data-p="${esc(t.file)}" onclick="openFile(this.dataset.p,'md')">Open</button></div>`).join("")
+    || `<p class="muted">No spoiler tags yet. Open a Knowledge Base file, select text and press Mark as spoiler.</p>`;
+  document.getElementById("booksview").innerHTML = h;
+}
+async function saveBook(name, i) {
+  const r = await safe(() => api().book_save(name, document.getElementById("bs" + i).value, document.getElementById("bu" + i).value));
+  if (!r) return;
+  toast(r.ok ? "Saved. The AI uses the new release status from your next message." : r.error);
+  loadBooks();
+}
+async function saveChDate(el) {
+  const r = await safe(() => api().chapter_date_save(el.dataset.f, el.value));
+  if (r) { toast(r.ok ? "Release date saved" : r.error); loadBooks(); }
+}
+function spoilerToggle(el) {
+  if (!el.checked && document.querySelectorAll("#thread .bubble").length)
+    toast("Spoilers off. Press New conversation so earlier answers with spoilers are not reused.");
+}
+
+/* ---------- drafts to check ---------- */
+let drafts = [];
+/* ---------- Layouts tab ---------- */
+let lg = { layouts: [], groups: [], show: "All", size: "4:5", thumbs: {}, queue: [], busy: false, pictures: 0 };
+async function loadGallery() {
+  const r = await safe(() => api().gallery_list());
+  if (!r) return;
+  lg.layouts = r.layouts; lg.groups = r.groups; lg.pictures = r.pictures; lg.thumbs = {};
+  if (lg.show !== "All" && lg.show !== "Favourites" && !lg.groups.includes(lg.show)) lg.show = "All";
+  drawGallery();
+}
+function lgSize(s) { lg.size = s; drawGallery(); }
+function lgShow(g) { lg.show = g; drawGallery(); }
+function lgNote() {
+  const n = lg.layouts.filter(l => l.favourite).length;
+  document.getElementById("lg-note").textContent = (n
+    ? `${n} favourite${n > 1 ? "s" : ""}: the AI only uses your favourites. Untick every star to let it use all ${lg.layouts.length} layouts.`
+    : `Tick the star on the layouts you like. Once any are ticked, the AI only uses those.`)
+    + (lg.pictures ? "" : " No approved pictures yet, so the previews are empty: approve image descriptions in Review descriptions.");
+}
+function drawGallery() {
+  const chips = ["All", ...lg.groups, "Favourites"];
+  document.getElementById("lg-groups").innerHTML = chips.map(g =>
+    `<button type="button" aria-pressed="${g === lg.show}" data-g="${esc(g)}" onclick="lgShow(this.dataset.g)">${esc(g)}</button>`).join("");
+  document.getElementById("lg-s45").setAttribute("aria-pressed", lg.size === "4:5");
+  document.getElementById("lg-s916").setAttribute("aria-pressed", lg.size === "9:16");
+  lgNote();
+  const show = lg.layouts.filter(l => lg.show === "All" || (lg.show === "Favourites" ? l.favourite : l.group === lg.show));
+  const card = l => `<div class="lgcard${l.favourite ? " fav" : ""}" data-testid="lg-card" data-id="${esc(l.id)}">
+      <img class="lgimg${lg.size === "9:16" ? " tall" : ""}" alt="${esc(l.name)} preview" data-id="${esc(l.id)}">
+      <b>${esc(l.name)}</b><div class="when">${esc(l.when)}</div>
+      <div class="row"><button type="button" class="lgstar" data-testid="lg-star" aria-pressed="${l.favourite}" title="Favourite"
+        data-id="${esc(l.id)}" onclick="lgStar(this.dataset.id)">${l.favourite ? "&#9733; Favourite" : "&#9734; Favourite"}</button>
+      <button type="button" class="primary" data-testid="lg-use" data-id="${esc(l.id)}" onclick="lgUse(this.dataset.id)">Use</button></div></div>`;
+  let h = "";
+  if (lg.show === "All") {
+    for (const g of lg.groups) {
+      const ls = show.filter(l => l.group === g);
+      if (ls.length) h += `<h3>${esc(g)} <span class="muted">(${ls.length})</span></h3><div class="lgrow">${ls.map(card).join("")}</div>`;
+    }
+  } else h = show.length ? `<div class="lgrow">${show.map(card).join("")}</div>`
+    : `<p class="muted">${lg.show === "Favourites" ? "No favourites yet: tick a star." : "Nothing here."}</p>`;
+  document.getElementById("lg-grid").innerHTML = h;
+  lg.queue = show.map(l => l.id);
+  lgNext();
+}
+async function lgNext() {                       // previews are made one at a time, so the window stays quick
+  if (lg.busy) return;
+  lg.busy = true;
+  while (lg.queue.length) {
+    const id = lg.queue.shift(), size = lg.size, key = id + "|" + size;
+    if (!lg.thumbs[key]) {
+      let src = null;
+      try { src = await api().gallery_thumb(id, size); } catch (e) { reportError(e); }
+      if (!src) continue;
+      lg.thumbs[key] = src;
+    }
+    if (size !== lg.size) continue;
+    const img = document.querySelector(`#lg-grid img[data-id="${CSS.escape(id)}"]`);
+    if (img) img.src = lg.thumbs[key];
+  }
+  lg.busy = false;
+}
+async function lgStar(id) {
+  const l = lg.layouts.find(x => x.id === id);
+  const r = await safe(() => api().gallery_favourite(id, !l.favourite));
+  if (!r) return;
+  for (const x of lg.layouts) x.favourite = r.favourites.includes(x.id);
+  drawGallery();
+}
+async function lgUse(id) {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const d = await safe(() => api().gallery_design(id));
+  if (!d) return;
+  dzSetMode("post");
+  showTab("chat");
+  await openPost("", "");
+  await dzOpen();
+  dzHist = []; D = d; dzAfterNew();
+  document.getElementById("dz-status").textContent = "Started from the Layouts tab. Type the idea in the post draft, or change anything here.";
+}
+/* Colour squares for every #RRGGBB in a text (colours files and drafts). */
+function swatches(text) {
+  const hexes = [...new Set((String(text).match(/#[0-9A-Fa-f]{6}\b/g) || []).map(h => h.toUpperCase()))];
+  return hexes.length ? `<div class="swatches" data-testid="swatches">${hexes.map(h =>
+    `<span class="sw" title="${h}" style="background:${h}"></span>`).join("")}</div>` : "";
+}
+async function loadDrafts() {
+  const r = await safe(() => api().drafts_list());
+  if (!r) return;
+  drafts = r;
+  document.getElementById("draftsview").innerHTML = r.length ? `<p class="muted">${r.length} draft(s) waiting.</p>` + r.map((d, i) =>
+    `<div class="draft"><b>${esc(d.entity)}</b> > ${esc(d.heading || "(top of file)")} <span class="muted">${esc(d.file)}</span>
+      ${d.closed ? "" : `<div class="held">No [/draft] line: everything after [draft] is hidden from the AI.</div>`}
+      ${swatches(d.text)}<pre>${esc(d.text)}</pre>
+      <div class="row"><button class="good" onclick="approveDraft(${i})">Approve (the AI can use it)</button>
+      <button data-p="${esc(d.file)}" onclick="openFile(this.dataset.p,'md')">Open to edit</button></div></div>`).join("")
+    : `<p class="muted">Nothing to check.</p>`;
+}
+async function approveDraft(i) {
+  const d = drafts[i];
+  const r = await safe(() => api().draft_approve(d.file, d.n, d.text));
+  if (!r) return;
+  toast(r.ok ? "Approved. The AI uses it from your next message." : r.error);
+  loadDrafts();
+}
+
+/* ---------- search ---------- */
+async function doSearch() {
+  const q = document.getElementById("q").value;
+  const r = await safe(() => api().search(q));
+  if (!r) return;
+  let html = `<h3>Notes (${r.kb.length})</h3>`;
+  html += r.kb.map(k => `<div class="item" data-p="${esc(k.path)}" onclick="openFile(this.dataset.p, 'md')"><b>${esc(k.path)}</b><div class="muted">${esc(k.heading)}</div><div class="snip">${esc(k.snippet)}</div></div>`).join("") || `<p class="muted">No matching notes.</p>`;
+  html += `<h3>Images and fonts (${r.assets.length})</h3>`;
+  html += r.assets.map(a => `<div class="item" data-p="${esc(a.path)}" onclick="openFile(this.dataset.p, 'image')"><b>${esc(a.name)}</b> <span class="badge ${a.status}">${a.status}</span><div class="muted">${esc(a.category)}</div><div class="snip">${esc(a.snippet)}</div></div>`).join("") || `<p class="muted">No matching images.</p>`;
+  document.getElementById("sresults").innerHTML = html;
+}
+
+/* ---------- review ---------- */
+async function loadCats() {
+  const cats = await safe(() => api().categories()) || [];
+  const sel = document.getElementById("fcat"), keep = sel.value;
+  sel.innerHTML = `<option value="all">All categories</option>` + cats.map(c => `<option>${esc(c)}</option>`).join("");
+  sel.value = cats.includes(keep) ? keep : "all";
+}
+async function loadReview() {
+  items = await safe(() => api().review_list(document.getElementById("fstatus").value, document.getElementById("fcat").value)) || [];
+  const box = document.getElementById("ritems");
+  box.innerHTML = items.map(i => `<div class="item ${i.id === curId ? "sel" : ""}" data-id="${i.id}" onclick="openAsset(${i.id})">
+      <b>${esc(i.name)}</b> <span class="badge ${i.status}">${i.status}</span>
+      <div class="muted">${esc(i.category)}${i.subpath ? " / " + esc(i.subpath) : ""}</div>
+      <div class="snip">${esc(i.snippet)}</div></div>`).join("") || `<p class="muted" style="padding:12px">Nothing here.</p>`;
+}
+async function openAsset(id) {
+  const a = await safe(() => api().review_get(id));
+  if (!a) return;
+  curId = id;
+  document.querySelectorAll(".item").forEach(e => e.classList.toggle("sel", Number(e.dataset.id) === id));
+  const dims = a.width ? `${a.width} x ${a.height}px${a.alpha ? ", transparent" : ""}` : "";
+  document.getElementById("rdetail").innerHTML =
+    (a.preview ? `<img src="${a.preview}">` : "") +
+    `<b>${esc(a.name)}</b> <span class="badge ${a.status}">${a.status}</span>
+     <div class="muted">${esc(a.path)} ${dims}</div>
+     <p class="muted">Edit the description, then Approve. Only approved descriptions are meant to be trusted by the AI.</p>
+     <textarea id="desc">${esc(a.description)}</textarea>
+     <div class="row">
+       <button onclick="saveAsset('keep')">Save</button>
+       <button class="good" onclick="saveAsset('approved', true)">Approve and next</button>
+       <button onclick="saveAsset('pending')">Send back to model</button>
+     </div>`;
+}
+async function saveAsset(status, next) {
+  const desc = document.getElementById("desc").value;
+  const cur = items.find(i => i.id === curId);
+  if (status === "keep") status = (cur && cur.status === "pending" && desc.trim()) ? "generated" : (cur ? cur.status : "generated");
+  const ok = await safe(() => api().review_save(curId, desc, status));
+  if (!ok) return;
+  const idx = items.findIndex(i => i.id === curId);
+  toast("Saved: " + status);
+  const filt = document.getElementById("fstatus").value;
+  await loadReview(); await loadStats();
+  if (next) {
+    let target = null;
+    if (filt === "all") target = items[idx + 1];
+    else target = items[Math.min(idx, items.length - 1)];
+    if (target) openAsset(target.id); else document.getElementById("rdetail").innerHTML = `<p class="muted">Nothing left in this list.</p>`;
+  } else openAsset(curId);
+}
+// ---------- post picture designer ----------
+let D = null, dzSz = "4:5", dzSel = -1, dzR = null, dzHist = [], dzLayouts = [], dzStyle = null, dzTimer = null, dzPickCb = null;
+const DZ_KIND_NAME = { background: "Background", character: "Character", cover: "Book cover", crest: "Emblem", element: "Element", logo: "Logo", author: "Author photo" };
+function dzLayer() { return D && dzSel >= 0 ? D.sizes[dzSz].layers[dzSel] : null; }
+function dzPush() { if (D) { dzHist.push(JSON.stringify(D)); if (dzHist.length > 60) dzHist.shift(); } }
+function dzUndo() { if (!dzHist.length) { toast("Nothing to undo."); return; } D = JSON.parse(dzHist.pop()); if (dzSel >= D.sizes[dzSz].layers.length) dzSel = -1; dzVideoControls(); dzRender(); dzSide(); }
+async function dzOpen() {
+  document.getElementById("designer").classList.add("open");
+  if (!dzLayouts.length) dzLayouts = await safe(() => api().design_layouts()) || [];
+  if (!dzStyle) dzStyle = await safe(() => api().design_style());
+  document.getElementById("dz-layout").innerHTML = dzLayouts.map(l => `<option value="${esc(l.id)}">${esc(l.name)}${l.own ? " (yours)" : ""}</option>`).join("");
+}
+function dzClose() { document.getElementById("designer").classList.remove("open"); dzClosePick(); }
+/* The designer opens from a post ("post": saving makes it the post's picture) or from the menu ("alone": no post,
+   start from any layout, save to Output\Composed). The post's design is kept while the menu one is open. */
+let dzMode = "post", dzPostD = null, dzPostHist = [];
+function dzSetMode(mode) {
+  if (mode === dzMode) return;
+  if (mode === "alone") { dzPostD = D; dzPostHist = dzHist; D = null; dzHist = []; }
+  else { D = dzPostD; dzHist = dzPostHist; dzPostD = null; dzPostHist = []; }
+  dzMode = mode;
+  const alone = mode === "alone";
+  document.getElementById("dz-title").textContent = alone ? "Designer" : "Post picture";
+  document.getElementById("dz-name").style.display = alone ? "" : "none";
+  document.getElementById("dz-aibtn").style.display = alone ? "none" : "";
+}
+async function designerAlone() {
+  dzSetMode("alone");
+  await dzOpen();
+  if (!dzLayouts.length) return;
+  const d = await safe(() => api().gallery_design(dzLayouts[0].id));
+  if (!d) return;
+  D = d; dzHist = []; dzAfterNew();
+  document.getElementById("dz-status").textContent = "Pick a layout from the list at the top. Your pictures are filled in; change anything, then Save picture.";
+}
+async function designPicture() {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  dzSetMode("post");
+  const idea = document.getElementById("pp-idea").value;
+  await dzOpen();
+  if (D) { dzRender(); dzSide(); return; }           // keep the design already made for this post
+  await dzAi(idea);
+}
+async function dzAi(ideaArg) {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const idea = ideaArg || document.getElementById("pp-idea").value;
+  const r = await safe(() => api().design_start(idea));
+  if (!r) return;
+  const st = document.getElementById("dz-status");
+  if (!r.id) { st.textContent = r.error; if (!D && dzLayouts.length) { D = await safe(() => api().design_new(dzLayouts[0].id)); dzAfterNew(); } return; }
+  st.dataset.what = `The AI is choosing the layout, pictures and words (about ${r.info.read_seconds} s to read, then writing)...`;
+  dzBusy(st.dataset.what);
+  const res = await runJob(r, null, st);
+  dzBusy("");
+  if (!res || res.error || !res.design) { st.textContent = res && res.error ? "Error: " + res.error : "The AI did not answer."; return; }
+  dzPush(); D = res.design; dzAfterNew();
+  st.textContent = res.used_ai ? (D.why ? "AI: " + D.why : "Chosen by the AI. Change anything you like.") : "The AI's answer could not be read, so the best matches were used. Change anything you like.";
+}
+function dzAfterNew() { dzSel = -1; document.getElementById("dz-layout").value = D.layout; dzVideoControls(); dzRender(); dzSide(); }
+function dzVideoControls() {
+  const m = dzMotionNow();
+  document.getElementById("dz-vbg").value = m.background;
+  for (const n of [1, 2]) {
+    const sel = document.getElementById(n === 1 ? "dz-vpart" : "dz-vpart2");
+    if (!sel.options.length) sel.innerHTML = DZ_EFFECTS.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+    const kind = m[n === 1 ? "particles" : "particles2"], col = m[n === 1 ? "colour" : "colour2"];
+    sel.value = kind;
+    document.getElementById("dz-vown" + n).checked = !!col;
+    document.getElementById("dz-vcol" + n).value = col || dzNatural(kind);
+  }
+  document.getElementById("dz-vflick").checked = !!m.flicker; document.getElementById("dz-vheart").checked = !!m.heartbeat;
+  document.getElementById("dz-vred").checked = !!m.red_glow;
+  document.getElementById("dz-vlen").value = String(m.seconds);
+}
+// Particle effects for videos: [value, label, natural colour]. Up to two at once (Effect 1 and Effect 2).
+const DZ_EFFECTS = [["none", "None", "#ffffff"], ["embers", "Embers rising", "#f2963c"], ["dust", "Dust falling", "#ebe4d6"],
+  ["petals", "Rose petals falling", "#961224"], ["snow", "Snow", "#f6f8ff"], ["rain", "Rain", "#becde4"], ["ash", "Ash falling", "#96928e"],
+  ["fireflies", "Fireflies / glowing orbs", "#ffd66e"], ["sparkles", "Sparkles", "#fff6d7"], ["bats", "Bats flying across", "#0e0b10"],
+  ["mist", "Mist along the bottom", "#cdd2dc"], ["blood", "Blood drops falling", "#7d0610"], ["feathers", "Black feathers drifting", "#16121a"],
+  ["runes", "Glowing runes floating up", "#e62832"]];
+// Text box video effects: how it arrives at the start, and one effect all through.
+const DZ_TEXT_IN = [["fade", "Fades in"], ["type", "Letters appear one by one"], ["drip", "Drips in"], ["blur", "Blurry to sharp"], ["burn", "Burns in"], ["none", "Shows straight away"]];
+const DZ_TEXT_FX = [["none", "Nothing"], ["glitch", "Glitch flicker"], ["candle", "Candle flicker"], ["drip", "Blood dripping"], ["shadow", "Shadow drifting"]];
+function dzNatural(kind) { return (DZ_EFFECTS.find(e => e[0] === kind) || DZ_EFFECTS[0])[2]; }
+function dzMotionNow() {
+  return Object.assign({ background: "zoom", particles: "embers", particles2: "none", colour: "", colour2: "", flicker: false, heartbeat: false, red_glow: false, glitch: false, seconds: 60 }, (D && D.motion) || {});
+}
+function dzMotion(k, v) { if (!D) return; dzPush(); D.motion = Object.assign({}, D.motion || {}, { [k]: v }); }
+function dzEffect(n, v) {
+  if (!D) return;
+  const other = dzMotionNow()[n === 1 ? "particles2" : "particles"];
+  if (v !== "none" && v === other) { toast("That effect is already Effect " + (n === 1 ? 2 : 1) + ". Pick a different one."); dzVideoControls(); return; }
+  dzMotion(n === 1 ? "particles" : "particles2", v);
+  if (!document.getElementById("dz-vown" + n).checked) document.getElementById("dz-vcol" + n).value = dzNatural(v);
+}
+function dzColour(n, picked) {
+  const own = document.getElementById("dz-vown" + n);
+  if (picked) own.checked = true;
+  dzMotion(n === 1 ? "colour" : "colour2", own.checked ? document.getElementById("dz-vcol" + n).value : "");
+  if (!own.checked) document.getElementById("dz-vcol" + n).value = dzNatural(dzMotionNow()[n === 1 ? "particles" : "particles2"]);
+}
+let dzVideoId = null;
+async function dzVideo() {
+  if (!D) return;
+  if (chatBusy) { toast("Wait for the current job to finish."); return; }
+  const r = await safe(() => api().video_start(D, document.getElementById("pp-title").value));
+  if (!r) return;
+  const st = document.getElementById("dz-vstatus");
+  chatBusy = true; dzVideoId = r.id; postJobId = r.id;
+  const timer = setInterval(async () => {
+    const p = await safe(() => api().chat_poll(r.id));
+    if (!p) { clearInterval(timer); chatBusy = false; return; }
+    st.textContent = `${p.stage || "Working"}... ${p.seconds || 0} s`;
+    if (!p.done) return;
+    clearInterval(timer); chatBusy = false; dzVideoId = null;
+    if (p.error) { st.textContent = "Error: " + p.error; return; }
+    st.textContent = p.path ? `Made in ${p.seconds} s. Saved to ${p.path}` : "Stopped.";
+    if (p.path) toast("Video saved: " + p.path);
+  }, 1000);
+}
+function dzStopVideo() { if (dzVideoId) safe(() => api().chat_stop(dzVideoId)); }
+async function dzSwitchLayout(id) {
+  if (!D || id === D.layout) return;
+  dzPush(); D = await safe(() => api().design_switch(D, id)); dzAfterNew();
+}
+function dzSize(s) {
+  dzSz = s; dzSel = -1;
+  document.getElementById("dz-s45").classList.toggle("on", s === "4:5");
+  document.getElementById("dz-s916").classList.toggle("on", s === "9:16");
+  dzRender(); dzSide();
+}
+function dzBusy(msg) { const b = document.getElementById("dz-busy"); b.textContent = msg; b.style.display = msg ? "block" : "none"; }
+function dzFit() {                                  // size the stage to the space available
+  const wrap = document.getElementById("dz-stagewrap"), lay = D.sizes[dzSz];
+  const k = Math.min((wrap.clientWidth - 32) / lay.w, (wrap.clientHeight - 32) / lay.h);
+  const st = document.getElementById("dz-stage");
+  st.style.width = Math.round(lay.w * k) + "px"; st.style.height = Math.round(lay.h * k) + "px";
+  return k;
+}
+function dzRender() {
+  if (!D) return;
+  clearTimeout(dzTimer);
+  dzTimer = setTimeout(async () => {
+    const k = dzFit();
+    const want = Math.min(1080, Math.round(D.sizes[dzSz].w * k * (window.devicePixelRatio || 1)));
+    const r = await safe(() => api().design_render(D, dzSz, want));
+    if (!r) return;
+    dzR = r; document.getElementById("dz-img").src = r.src; dzBoxes();
+  }, 120);
+}
+function dzBoxes() {
+  if (!D) return;
+  const k = dzFit(), lay = D.sizes[dzSz];
+  document.getElementById("dz-boxes").innerHTML = lay.layers.map((l, i) => {
+    if (l.type === "shade" || l.hidden) return "";
+    const h = l.h || l.w;
+    return `<div class="dzb${i === dzSel ? " sel" : ""}" data-i="${i}" title="${esc(l.label || l.slot || l.type)}" style="left:${l.x * k}px;top:${l.y * k}px;width:${l.w * k}px;height:${h * k}px;transform:rotate(${l.rot || 0}deg)">
+      ${i === dzSel ? '<div class="dzh rs" data-h="rs"></div><div class="dzh rt" data-h="rt"></div>' : ""}</div>`;
+  }).join("");
+}
+document.addEventListener("pointerdown", ev => {
+  const box = ev.target.closest && ev.target.closest("#dz-boxes .dzb");
+  if (!box || !D) return;
+  ev.preventDefault();
+  const i = Number(box.dataset.i), handle = ev.target.dataset.h || "mv";
+  if (i !== dzSel) { dzSel = i; dzBoxes(); dzSide(); if (handle !== "mv") return; }
+  const l = dzLayer(), k = dzFit(), x0 = ev.clientX, y0 = ev.clientY, start = { x: l.x, y: l.y, w: l.w, h: l.h || l.w, rot: l.rot || 0 };
+  const rect = document.getElementById("dz-stage").getBoundingClientRect();
+  const cx = rect.left + (start.x + start.w / 2) * k, cy = rect.top + (start.y + start.h / 2) * k;
+  let moved = false; dzPush();
+  const move = e => {
+    const dx = (e.clientX - x0) / k, dy = (e.clientY - y0) / k; moved = true;
+    if (handle === "mv") { l.x = Math.round(start.x + dx); l.y = Math.round(start.y + dy); }
+    else if (handle === "rs") {
+      let w = Math.max(20, start.w + dx), h = Math.max(20, start.h + dy);
+      if (l.type === "image" && l.fit !== "stretch" && !e.shiftKey) { const f = Math.max(w / start.w, h / start.h); w = start.w * f; h = start.h * f; }
+      l.w = Math.round(w); l.h = Math.round(h);
+    } else if (handle === "rt") {
+      let a = Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI + 90;
+      if (!e.shiftKey) a = Math.round(a / 5) * 5;
+      l.rot = Math.round(((a + 540) % 360) - 180);
+    }
+    dzBoxes();
+  };
+  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    if (moved) { dzRender(); dzSide(); } else dzHist.pop(); };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+});
+document.addEventListener("keydown", ev => {
+  if (!document.getElementById("designer").classList.contains("open")) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); dzUndo(); return; }
+  const l = dzLayer(); if (!l || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  const step = ev.shiftKey ? 10 : 2, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+  if (mv) { ev.preventDefault(); dzPush(); l.x += mv[0]; l.y += mv[1]; dzBoxes(); dzRender(); }
+  if (ev.key === "Delete") dzDelete();
+});
+window.addEventListener("resize", () => { if (document.getElementById("designer").classList.contains("open")) dzBoxes(); });
+function dzLabel(l) {
+  if (l.type === "shade") return "Dark shade";
+  if (l.type === "rect") return l.label || "Colour band";
+  if (l.type === "shape") return l.label || "Ornament";
+  return l.label || (l.type === "text" ? "Text" : DZ_KIND_NAME[l.kind] || "Picture");
+}
+function dzContent(l) { return l.type === "image" ? (l.src || D.picks[l.slot] || "") : l.type === "text" ? ("text" in l ? l.text : (D.texts[l.slot] || "")) : ""; }
+function dzSide() { if (!D) return; dzLayersList(); dzProps(); }
+function dzLayersList() {
+  const ls = D.sizes[dzSz].layers;
+  document.getElementById("dz-layers").innerHTML = ls.map((l, i) => i).reverse().map(i => {
+    const l = ls[i], c = dzContent(l), sub = l.type === "image" ? (c ? c.split("/").pop() : "empty") : l.type === "text" ? c.slice(0, 24) : "";
+    return `<div class="dzl${i === dzSel ? " sel" : ""}" onclick="dzSelect(${i})">${l.hidden ? "(hidden) " : ""}${esc(dzLabel(l))}<span class="k">${esc(sub)}</span></div>`;
+  }).join("");
+}
+function dzSelect(i) { dzSel = i; dzBoxes(); dzSide(); }
+function dzSet(key, val, live) {                    // change a property of the selected layer
+  const l = dzLayer(); if (!l) return;
+  if (!live) dzPush();
+  l[key] = val; dzBoxes(); dzRender(); if (!live) dzSide();
+}
+function dzRange(label, key, min, max, step, val, fmt) {
+  return `<label>${label} <span class="muted" id="dzv-${key}">${fmt ? fmt(val) : val}</span>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" onpointerdown="dzPush()" oninput="document.getElementById('dzv-${key}').textContent=this.value;dzSet('${key}',Number(this.value),true)"></label>`;
+}
+function dzProps() {
+  const el = document.getElementById("dz-props"), l = dzLayer();
+  if (!l) { el.innerHTML = '<div class="muted">Click a layer on the picture or in the list to change it. Drag to move, the corner dot to resize, the top dot to rotate. Arrow keys nudge.</div>'; return; }
+  let h = `<div class="ppsec">${esc(dzLabel(l))}</div>`;
+  if (l.type === "image") {
+    const c = dzContent(l);
+    h += `<div class="ppimg"><img alt="" id="dz-thumb"><div class="t"><b>${esc(c ? c.split("/").pop() : "No picture yet")}</b></div></div>
+      <div class="dzrow"><button type="button" onclick="dzSwap()">Swap picture</button><button type="button" onclick="dzSet('flip',!${!!l.flip})">Flip across</button><button type="button" onclick="dzSet('flipv',!${!!l.flipv})">Flip up/down</button></div>
+      <label>Fit <select onchange="dzSet('fit',this.value)">${[["contain", "Whole picture"], ["cover", "Fill the box (crops)"], ["stretch", "Stretch to the box"]].map(([v, t]) => `<option value="${v}"${(l.fit || "contain") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    const cr = l.crop || [0, 0, 0, 0];
+    h += `<div class="muted">Crop (% from each side)</div>` + ["Left", "Top", "Right", "Bottom"].map((n, j) =>
+      `<label class="inline">${n} <input type="range" min="0" max="60" step="1" value="${Math.round(cr[j] * 100)}" onpointerdown="dzPush()" oninput="dzCrop(${j},this.value)"></label>`).join("");
+    h += dzRange("Brightness", "brightness", 0.3, 1.8, 0.05, l.brightness ?? 1) + dzRange("Contrast", "contrast", 0.3, 1.8, 0.05, l.contrast ?? 1);
+    h += `<label class="inline"><input type="checkbox" ${l.shadow ? "checked" : ""} onchange="dzSet('shadow',this.checked)"> Drop shadow</label>`;
+    h += `<label>Shape <select data-testid="dz-shape" onchange="dzSet('shape',this.value)">${[["", "As it is"], ["arch", "Arch"], ["circle", "Circle"], ["oval", "Oval"], ["rounded", "Rounded corners"], ["torn", "Torn paper"]].map(([v, t]) => `<option value="${v}"${(l.shape || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      <div class="dzrow"><label class="inline"><input type="checkbox" ${l.frame_width ? "checked" : ""} onchange="dzSet('frame_width',this.checked ? 3 : 0)"> Frame line</label>
+      ${l.frame_width ? `<input type="color" aria-label="Frame colour" value="${esc(l.frame_color || "#C9B48A")}" onchange="dzSet('frame_color',this.value.toUpperCase())">` : ""}</div>`;
+    if (["character", "background", "logo"].includes(l.kind) || l.slot === "background") h += `<div class="muted">In videos: stays still.</div>`;
+    else if (dzSz !== "9:16") h += `<div class="muted">In videos: switch to the tall size (9:16) to choose.</div>`;
+    else h += `<label>In videos <select onchange="dzSet('motion',this.value)">${[["none", "Still"], ["drift", "Drifts"], ["pulse", "Fades in and out"], ["flicker", "Flickers"]].map(([v, t]) => `<option value="${v}"${(l.motion || "none") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  }
+  if (l.type === "text") {
+    const roles = (dzStyle && dzStyle.roles) || ["heading", "accent", "label", "quote"], fonts = (dzStyle && dzStyle.fonts) || {};
+    h += `<label>Words <textarea rows="3" onfocus="dzPush()" oninput="dzText(this.value)">${esc(dzContent(l))}</textarea></label>
+      <label>Font <select onchange="dzSet('font',this.value)">${roles.map(r => `<option value="${r}"${l.font === r ? " selected" : ""}>${r}${fonts[r] ? " (" + esc(fonts[r].replace(/\.(ttf|otf)$/i, "")) + ")" : ""}</option>`).join("")}</select></label>`
+      + dzRange("Largest size", "size", 16, 500, 2, l.size || 60)
+      + `<div class="dzrow">${["left", "center", "right"].map(a => `<button type="button" class="${(l.align || "left") === a ? "primary" : ""}" onclick="dzSet('align','${a}')">${a}</button>`).join("")}
+         <select aria-label="Vertical position" onchange="dzSet('valign',this.value)">${["top", "middle", "bottom"].map(a => `<option${(l.valign || "top") === a ? " selected" : ""}>${a}</option>`).join("")}</select></div>
+      <label class="inline"><input type="checkbox" ${l.upper ? "checked" : ""} onchange="dzSet('upper',this.checked)"> Capitals</label>
+      <label class="inline"><input type="checkbox" ${l.shadow !== false ? "checked" : ""} onchange="dzSet('shadow',this.checked)"> Shadow behind text</label>`;
+    const mo = (D && D.motion) || {}, tin = l.text_in || mo.text_in || (mo.text_fade === false ? "none" : "fade"), tfx = l.text_fx || (mo.glitch ? "glitch" : "none");
+    if (dzSz !== "9:16") h += `<div class="muted">In videos: switch to the tall size (9:16) to choose.</div>`;
+    else h += `<div class="muted">In videos (the text stays in place)</div>
+      <label>At the start <select data-testid="dz-text-in" onchange="dzSet('text_in',this.value)">${DZ_TEXT_IN.map(([v, t]) => `<option value="${v}"${tin === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>All through <select data-testid="dz-text-fx" onchange="dzSet('text_fx',this.value)">${DZ_TEXT_FX.map(([v, t]) => `<option value="${v}"${tfx === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  }
+  if (l.type === "rect") {
+    h += dzRange("Round corners", "radius", 0, 200, 2, l.radius || 0)
+      + `<label class="inline"><input type="checkbox" ${l.fill === false ? "checked" : ""} onchange="dzSet('fill',!this.checked);if(this.checked&&!dzLayer().outline)dzSet('outline',3)"> Outline only</label>`
+      + dzRange("Outline", "outline", 0, 12, 1, l.outline || 0)
+      + `<label>Torn edges <select onchange="dzSet('torn',this.value)">${[["", "None"], ["top", "Top"], ["bottom", "Bottom"], ["top,bottom", "Top and bottom"], ["all", "All round"]].map(([v, t]) => `<option value="${v}"${(l.torn || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="inline"><input type="checkbox" ${l.grain ? "checked" : ""} onchange="dzSet('grain',this.checked)"> Paper texture</label>
+      <label class="inline"><input type="checkbox" ${l.shadow ? "checked" : ""} onchange="dzSet('shadow',this.checked)"> Drop shadow</label>`;
+  }
+  if (l.type === "shape") h += `<label>Ornament <select data-testid="dz-ornament" onchange="dzSet('shape',this.value)">${[["stars", "Stars"], ["tick", "Tick"], ["divider", "Divider"], ["sparkle", "Sparkle"], ["diamond", "Diamond"], ["ring", "Ring"], ["book", "Book"], ["crown", "Crown"], ["lock", "Lock"], ["play", "Play"], ["heart", "Heart"], ["flag", "Flag"], ["drop", "Blood drop"], ["cross", "Cross"]].map(([v, t]) => `<option value="${v}"${l.shape === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  if (l.type === "shape" && l.shape === "stars") h += dzRange("Stars", "count", 1, 5, 1, l.count || 5);
+  if (l.type === "text" || l.type === "rect" || l.type === "shape") {
+    const cols = (dzStyle && dzStyle.colours) || [], key = l.type === "rect" && l.fill === false ? "outline_color" : "color", cur = l[key] || l.color || "#F3F1EC";
+    h += `<div class="muted">Colour</div><div class="dzrow">${cols.map(c => `<button type="button" class="sw${cur.toUpperCase() === c ? " on" : ""}" style="background:${c}" title="${c}" aria-label="Colour ${c}" onclick="dzSet('${key}','${c}')"></button>`).join("")}
+      <input type="color" aria-label="Other colour" value="${esc(cur)}" onchange="dzSet('${key}',this.value.toUpperCase())"></div>`;
+  }
+  if (l.type === "shade") {
+    h += `<label>Style <select onchange="dzSet('style',this.value)">${[["left", "Dark on the left"], ["top", "Dark at the top"], ["topbottom", "Dark top and bottom"], ["full", "Even all over"]].map(([v, t]) => `<option value="${v}"${l.style === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`
+      + dzRange("Strength", "strength", 0, 1, 0.05, l.strength ?? 0.6);
+  } else {
+    h += dzRange("Fade (opacity)", "opacity", 0.05, 1, 0.05, l.opacity ?? 1) + dzRange("Rotate", "rot", -180, 180, 1, l.rot || 0, v => v + "°");
+  }
+  h += `<div class="dzrow"><button type="button" onclick="dzOrder(1)">Bring forward</button><button type="button" onclick="dzOrder(-1)">Send back</button>
+    <button type="button" onclick="dzSet('hidden',!${!!l.hidden})">${l.hidden ? "Show" : "Hide"}</button><button type="button" onclick="dzDelete()">Delete</button></div>`;
+  el.innerHTML = h;
+  const t = document.getElementById("dz-thumb"), c = dzContent(l);
+  if (t && c) safe(() => api().thumb(c)).then(u => { if (u) t.src = u; });
+}
+function dzCrop(j, v) { const l = dzLayer(); const c = (l.crop || [0, 0, 0, 0]).slice(); c[j] = Number(v) / 100; l.crop = c; dzRender(); }
+function dzText(v) { const l = dzLayer(); if ("text" in l || !l.slot) l.text = v; else D.texts[l.slot] = v; dzRender(); dzLayersList(); }
+function dzOrder(d) {
+  const ls = D.sizes[dzSz].layers, j = dzSel + d;
+  if (j < 0 || j >= ls.length) return;
+  dzPush(); [ls[dzSel], ls[j]] = [ls[j], ls[dzSel]]; dzSel = j; dzRender(); dzSide();
+}
+function dzDelete() { if (dzSel < 0) return; dzPush(); D.sizes[dzSz].layers.splice(dzSel, 1); dzSel = -1; dzRender(); dzSide(); }
+function dzAddText() {
+  if (!D) return; dzPush();
+  const lay = D.sizes[dzSz];
+  lay.layers.push({ type: "text", label: "Text", text: "New text", x: 90, y: Math.round(lay.h * 0.4), w: lay.w - 180, h: 220, font: "heading", size: 110,
+    color: "#F3F1EC", align: "center", valign: "middle", upper: false, shadow: true });
+  dzSel = lay.layers.length - 1; dzRender(); dzSide();
+}
+async function dzPickOpen(kind, cb) {
+  dzPickCb = cb;
+  document.getElementById("dz-picktitle").textContent = "Choose: " + (DZ_KIND_NAME[kind] || kind);
+  const rows = await safe(() => api().design_assets(kind)) || [];
+  const g = document.getElementById("dz-pickgrid");
+  g.innerHTML = rows.map((r, i) => `<div class="card" ${r.too_big ? 'title="Too large to use. Save a smaller copy."' : `onclick="dzPicked(${i})"`} style="${r.too_big ? "opacity:.45;cursor:not-allowed" : ""}">
+    <img alt="" data-thumb="${esc(r.rel_path)}"><div>${esc(r.filename)}</div><span class="badge ${esc(r.status)}">${esc(r.too_big ? "too large" : r.subpath || r.status)}</span></div>`).join("")
+    || '<div class="muted">No pictures of this kind in your library.</div>';
+  g._rows = rows;
+  document.getElementById("dz-pick").classList.add("open");
+  g.querySelectorAll("img[data-thumb]").forEach(async img => { const u = await safe(() => api().thumb(img.dataset.thumb)); if (u) img.src = u; else img.style.visibility = "hidden"; });
+}
+function dzPicked(i) { const r = document.getElementById("dz-pickgrid")._rows[i]; dzClosePick(); if (dzPickCb) dzPickCb(r.rel_path); }
+function dzClosePick() { document.getElementById("dz-pick").classList.remove("open"); }
+function dzSwap() {
+  const l = dzLayer(); if (!l) return;
+  dzPickOpen(l.kind || "element", rel => { dzPush(); if (l.src || !l.slot) l.src = rel; else D.picks[l.slot] = rel; dzRender(); dzSide(); });
+}
+function dzAddPicture() {
+  if (!D) return;
+  const kind = document.getElementById("dz-addkind").value, lay = D.sizes[dzSz];
+  dzPickOpen(kind, rel => {
+    dzPush();
+    lay.layers.push({ type: "image", kind, label: DZ_KIND_NAME[kind], src: rel, x: Math.round(lay.w * 0.25), y: Math.round(lay.h * 0.3), w: Math.round(lay.w * 0.5), h: Math.round(lay.w * 0.5), fit: "contain", align: "center" });
+    dzSel = lay.layers.length - 1; dzRender(); dzSide();
+  });
+}
+async function dzSave() {
+  if (!D) return;
+  dzBusy("Saving both sizes...");
+  const r = await safe(() => api().design_save(D, document.getElementById(dzMode === "alone" ? "dz-name" : "pp-title").value));
+  dzBusy("");
+  if (!r) return;
+  if (dzMode === "alone") {
+    document.getElementById("dz-status").textContent = "Saved to " + r.folder + ".";
+    toast("Saved to " + r.folder); return;
+  }
+  post.images = [{ rel_path: r.images["4:5"], filename: r.images["4:5"].split("/").pop(), why: "Designed in the post picture designer (tall version: " + r.images["9:16"] + ")" }];
+  drawImages();
+  document.getElementById("dz-status").textContent = "Saved to " + r.folder + ". It is now this post's picture.";
+  toast("Saved to " + r.folder);
+}
+function dzShowSaveLayout() { document.getElementById("dz-savelayout").style.display = "flex"; document.getElementById("dz-lname").focus(); }
+function dzHideSaveLayout() { document.getElementById("dz-savelayout").style.display = "none"; }
+async function dzSaveLayout() {
+  const r = await safe(() => api().layout_save(D, document.getElementById("dz-lname").value, document.getElementById("dz-lwhen").value));
+  if (!r) return;
+  dzHideSaveLayout(); dzLayouts = await safe(() => api().design_layouts()) || dzLayouts; await dzOpen(); document.getElementById("dz-layout").value = D.layout;
+  toast("Layout saved: " + r.path);
+}
+</script>
+</body>
+</html>

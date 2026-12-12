@@ -1,0 +1,16 @@
+# Your files: personal content, settings, database and logs. Never committed.
+# The empty workspace folders and their 'What goes here.txt' notes are part of the app.
+user/*
+!user/README.md
+!user/workspace/
+user/workspace/**
+!user/workspace/**/
+!user/workspace/**/What goes here.txt
+
+# Test logs (written by every test run)
+test-results/
+
+# Python and test caches
+__pycache__/
+*.pyc
+.pytest_cache/
