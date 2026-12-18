@@ -1,5 +1,8 @@
 """Writes all saved asset descriptions to workspace/.app_data/descriptions.md and prints them.
-Usage: python show_descriptions.py"""
+Usage (from the Social folder): python tools\\show_descriptions.py"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))   # the app's code
 import db, logger
 
 logger.setup("show_descriptions.py")

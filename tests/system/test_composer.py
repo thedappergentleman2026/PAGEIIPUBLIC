@@ -1,6 +1,7 @@
 """The post picture composer: starter layouts, rendering, the AI's choice, saving, your own layouts (api.py + composer.py).
 Uses the made-up picture library from the composer_library fixture and the fake model."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -42,11 +43,12 @@ def test_starter_layouts_are_complete(config):
         assert names["4:5"] == names["9:16"], f"{lay['id']}: the two sizes must have the same slots"
 
 
-def test_render_both_sizes_even_without_pictures(config):
+def test_render_even_without_pictures_and_only_4x5(config):
     for lay in composer.load_layouts(shipped(config)) + composer.load_layouts(config):
         d = composer.new_design(lay)
-        for size, (w, h) in composer.SIZES.items():
-            assert composer.render(config, d, size, scale=0.25).size == (w // 4, h // 4)
+        assert list(d["sizes"]) == ["4:5"]                                   # 16 Dec: the 9:16 still is hidden
+        w, h = composer.SIZES["4:5"]
+        assert composer.render(config, d, "4:5", scale=0.25).size == (w // 4, h // 4)
 
 
 def test_text_shrinks_to_fit_its_box(config):
@@ -91,12 +93,14 @@ def test_ai_chooses_layout_pictures_and_words(api, fake_ollama, composer_library
     assert "book-cover: use for" in sent
 
 
-def test_unreadable_answer_still_gives_a_design(api, fake_ollama, composer_library):
+def test_unreadable_answer_still_gives_a_design(api, fake_ollama, composer_library, monkeypatch):
+    monkeypatch.setattr(composer, "MIX", 0)                                # no shuffling: the same first layout
     fake_ollama.reply = lambda body: ["I think the hero layout would be lovely!"]
     r, p = run_job(api, lambda: api.design_start(IDEA))
     d = p["design"]
     assert p["used_ai"] is False
-    assert d["layout"] == composer.shortlist_layouts(IDEA, composer.load_layouts(api._config))[0]["id"]
+    offered = [l["id"] for l in composer.load_layouts(api._config) if f"{l['id']}: use for" in fake_ollama.last_user()]
+    assert d["layout"] in offered                                         # the first layout the model was shown
     assert d["picks"]["cover"] and d["picks"]["background"]
     assert d["texts"]["title"]                                                          # sample words
 
@@ -126,9 +130,9 @@ def test_compose_is_one_model_job_and_not_in_the_conversation(api, fake_ollama, 
 
 def test_render_preview_and_boxes(api, composer_library):
     d = api.design_new("character-feature", {"character": composer_library["mira-cutout.png"]}, {"title": "Hello"})
-    r = api.design_render(d, "9:16", 270)
-    assert r["src"].startswith("data:image/jpeg;base64,") and r["h"] == 1920
-    assert len(r["boxes"]) == len(d["sizes"]["9:16"]["layers"])
+    r = api.design_render(d, "4:5", 270)
+    assert r["src"].startswith("data:image/jpeg;base64,") and r["h"] == 1350
+    assert len(r["boxes"]) == len(d["sizes"]["4:5"]["layers"])
 
 
 def test_picture_outside_the_workspace_is_never_used(api, config, composer_library, tmp_path):
@@ -139,7 +143,7 @@ def test_picture_outside_the_workspace_is_never_used(api, config, composer_libra
     assert (0, 255, 0) not in {c for _, c in im.getcolors(1 << 20)}
 
 
-def test_save_picture_writes_both_sizes(api, workspace, composer_library):
+def test_save_picture_writes_the_4x5(api, workspace, composer_library):
     d = api.design_new("new-chapter", {"character": composer_library["mira-cutout.png"]}, {"number": "12"})
     d["sizes"]["4:5"]["layers"].append({"type": "text", "text": "ADDED-TEXT", "x": 10, "y": 10, "w": 500, "h": 100,
                                         "font": "label", "size": 60})
@@ -147,7 +151,7 @@ def test_save_picture_writes_both_sizes(api, workspace, composer_library):
     folder = workspace / r["folder"]
     assert r["folder"].startswith("Output/Composed/") and r["folder"].endswith("Chapter 12")
     assert Image.open(workspace / r["images"]["4:5"]).size == (1080, 1350)
-    assert Image.open(workspace / r["images"]["9:16"]).size == (1080, 1920)
+    assert list(r["images"]) == ["4:5"]                                      # 16 Dec: no 9:16 still
     saved = json.loads((folder / "design.json").read_text(encoding="utf-8"))
     assert saved["texts"]["number"] == "12"
     r2 = api.design_save(d, "Chapter 12")
@@ -340,8 +344,11 @@ def test_starter_layouts_have_nothing_personal(config):
 
 
 def test_starter_layouts_follow_the_brand(config):
-    """11 Dec: no arch or rounded-corner pictures, and only the five brand colours."""
-    brand = {"#F3F1EC", "#C9B48A", "#8E8E8E", "#5B6B7C", "#111214"}
+    """11 Dec: no arch or rounded-corner pictures. 17 Dec: the five brand colours plus the gothic ones
+    (cream, gold, red, white, gold line, dark panels and the logo red)."""
+    brand = {"#F3F1EC", "#C9B48A", "#8E8E8E", "#5B6B7C", "#111214",
+             "#FAF0DE", "#F4D082", "#C62A20", "#F5F2EE", "#B08246", "#966E37", "#12080A", "#2A1C1E", "#1C0D10",
+             "#7A1712", "#B01A16", "#921210"}
     for lay in composer.load_layouts(shipped(config)) + composer.load_layouts(config):
         for size, s in lay["sizes"].items():
             for l in s["layers"]:
@@ -374,3 +381,104 @@ def test_shortlist_shows_the_model_matching_layouts_that_fit_its_memory(config):
     assert info["tokens"] + info["n_pred"] < info["num_ctx"]
     _, info = composer.compose_turn(config, "anything", lays, cands)       # every layout: memory grows to fit
     assert info["tokens"] + info["n_pred"] < info["num_ctx"]
+
+
+# ---------- better AI designs (12 Dec): cleaned idea, layout names, named pictures, your chosen picture, new words ----------
+CAPTION = ("**A lantern, a promise, and the dark.** In the new chapter of *The Lantern Road*, Orrin finally speaks. "
+           "Take the quiz and find out where you belong! Check out the blog to read Chapter 10 now. "
+           "#RowanHale #TheLanternRoad #NewChapter")
+
+
+def test_clean_idea_drops_hashtags_marks_and_your_calls_to_action(config, workspace):
+    (workspace / "Branding" / "Captions").mkdir(parents=True, exist_ok=True)
+    (workspace / "Branding" / "Captions" / "ctas.md").write_text(
+        "# Calls to action\n\n- Take the quiz and find out where you belong!\n- Check out the blog\n", encoding="utf-8")
+    t = composer.clean_idea(config, CAPTION)
+    assert "#" not in t and "*" not in t and "quiz" not in t.lower() and "blog" not in t.lower()
+    assert "Orrin finally speaks" in t and "Chapter 10" in t
+
+
+def test_short_description_drops_label_words():
+    d = "Cover: 1) **Subject**: A stylized phoenix in flight.\n2) Colours & lighting: red and gold, warm glow."
+    assert composer.short_desc(d).startswith("A stylized phoenix in flight.")
+    assert "Subject" not in composer.short_desc(d) and "Colours & lighting" not in composer.short_desc(d)
+
+
+def test_layout_names_count_more_than_use_for_lines(config):
+    lays = composer.load_layouts(config)
+    assert composer.shortlist_layouts("Chapter 10 of The Lantern Road is out: read it now", lays)[0]["id"] == "new-chapter"
+    assert composer.shortlist_layouts("A quote from Orrin", lays, kind="cover")[0]["id"] in {"book-cover", "giveaway"}
+
+
+def test_pictures_named_in_the_post_come_first(conn, config, composer_library):
+    rows = composer.candidates(conn, config, "character", "Orrin finally speaks", 5)
+    assert rows[0]["rel_path"] == composer_library["orrin-cutout.png"]
+    rows = composer.candidates(conn, config, "cover", "the new chapter of The Lantern Road", 5)
+    assert rows[0]["rel_path"] == composer_library["lantern-road.png"]
+
+
+def test_your_chosen_picture_goes_into_the_design(api, fake_ollama, composer_library, conn):
+    ids = {r["filename"]: r["id"] for r in conn.execute("SELECT id, filename FROM assets")}
+    fake_ollama.reply = _reply_with({"layout": "character-feature", "images": {"character": ids["mira-cutout.png"]},
+                                     "text": {"title": "Orrin"}})
+    chosen = composer_library["mira-scene.png"]                                # not a cut-out: still yours to use
+    r, p = run_job(api, lambda: api.design_start(CAPTION, chosen))
+    sent = fake_ollama.last_user()
+    assert f"Already chosen by the author: picture id {ids['mira-scene.png']} (character)" in sent
+    assert '#' not in sent.split("Layouts:")[0]                                # the idea was cleaned
+    assert 'e.g. "Name"' in sent                                               # samples shown as examples
+    assert p["design"]["picks"]["character"] == chosen
+    assert (Path(os.environ["SOCIAL_APP_LOG_DIR"]) / "last_compose_reply.txt").read_text(encoding="utf-8").startswith("{")
+
+
+def test_a_composed_picture_is_not_a_chosen_picture(api, fake_ollama, composer_library):
+    fake_ollama.reply = lambda body: ["not json"]
+    r = api.design_start(CAPTION, "Output/Composed/2026-12-12 120000 x/post-4x5.png")
+    run_job(api, lambda: r)
+    assert "Already chosen" not in fake_ollama.last_user()
+
+
+# ---------- more flexible layout choice (16 Dec): names are labels, recent layouts last, close matches mixed ----------
+def test_the_model_is_told_names_are_only_labels(config):
+    lays = composer.load_layouts(config)
+    messages, _ = composer.compose_turn(config, "anything", lays[:3], {})
+    assert "Layout names are only labels" in messages[0]["content"]
+
+
+def test_recent_layouts_go_to_the_back(config):
+    lays = composer.load_layouts(config)
+    idea = "Chapter 10 of The Lantern Road is out: read it now"
+    short = composer.shortlist_layouts(idea, lays, recent=["new-chapter"])
+    ids = [l["id"] for l in short]
+    assert ids[0] != "new-chapter"
+    assert ids[-1] == "new-chapter"                                        # behind all the others (10 test layouts)
+    short = composer.shortlist_layouts("A quote from Orrin", lays, kind="cover", recent=["book-cover", "giveaway"])
+    assert composer.slots(short[0]) and any(v["kind"] == "cover" for v in composer.slots(short[0]).values()
+                                             if v["type"] == "image")                     # your picture still first
+
+
+def test_close_matches_are_mixed_up(config):
+    import random
+    lays = composer.load_layouts(config)
+    firsts = {composer.shortlist_layouts("a post", lays, mix=composer.MIX, rng=random.Random(s))[0]["id"]
+              for s in range(30)}
+    assert len(firsts) > 1                                                 # not the same layout every time
+    plain = [l["id"] for l in composer.shortlist_layouts("a post", lays)]
+    assert plain == [l["id"] for l in composer.shortlist_layouts("a post", lays)]   # without mixing: same order
+    strong = {composer.shortlist_layouts("Chapter 10 of The Lantern Road is out: read it now", lays, mix=composer.MIX,
+                                         rng=random.Random(s))[0]["id"] for s in range(30)}
+    assert strong == {"new-chapter"}                                       # a clear match still wins the nudge
+
+
+def test_ai_designs_remember_their_layout(api, fake_ollama, composer_library, conn):
+    ids = {r["filename"]: r["id"] for r in conn.execute("SELECT id, filename FROM assets")}
+    fake_ollama.reply = _reply_with({"layout": "book-cover", "images": {"cover": ids["ash.png"]}, "text": {}, "why": "x"})
+    run_job(api, lambda: api.design_start(IDEA))
+    assert composer.recent_layouts(api._config) == ["book-cover"]
+    run_job(api, lambda: api.design_start(IDEA))                           # the next design is shown it last
+    sent = fake_ollama.last_user()
+    offered = [m.group(1) for m in re.finditer(r"^- ?([a-z0-9-]+): use for", sent, re.M)]
+    assert len(offered) > 3 and offered[-1] == "book-cover"
+    for n in range(7):
+        composer.remember_layout(api._config, f"lay{n}")
+    assert composer.recent_layouts(api._config) == ["lay2", "lay3", "lay4", "lay5", "lay6"]   # the last 5

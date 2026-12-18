@@ -8,19 +8,21 @@ name: Voice
 
 ## How I want readers to feel
 
-## My voice in three words
+## My ways of talking
+<!-- One line each: when you use it, how it sounds, do, avoid. -->
 
-## How I talk to readers
-<!-- First person? Casual or polished? Humour? Swearing? Questions to the reader? -->
-
-## Emoji, punctuation and length
+## Emoji, swearing and length
 
 ## Words and phrases I use
 
 ## Words and phrases I never use
 
+## Private and off-limits
+
+## Hold back from new readers
+
 ## Topics I share
 
-## Topics that are off-limits
+## Accounts I like
 
-## Example posts that sound like me
+## Example posts

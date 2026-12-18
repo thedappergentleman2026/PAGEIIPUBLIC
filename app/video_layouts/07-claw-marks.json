@@ -1,0 +1,91 @@
+{
+ "id": "claw-marks",
+ "name": "Claw Marks",
+ "mood": "Horror",
+ "order": 7,
+ "about": "Slashes rip across the screen between hard cuts.",
+ "lines": [
+  "You smell like prey",
+  "Nowhere to hide"
+ ],
+ "scenes": [
+  {
+   "seconds": 1.2,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "black",
+   "fx": [
+    "heartbeat"
+   ],
+   "grade": "blood"
+  },
+  {
+   "seconds": 1.2,
+   "pic": 0,
+   "focus": "face",
+   "move": "still",
+   "enter": "shake",
+   "fx": [
+    "claws"
+   ],
+   "grade": "blood"
+  },
+  {
+   "seconds": 1.8,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "redflash",
+   "line": 0,
+   "text": "slam",
+   "fx": [
+    "claws"
+   ],
+   "colour": "blood"
+  },
+  {
+   "seconds": 1.2,
+   "pic": 1,
+   "focus": "full",
+   "move": "push",
+   "enter": "shake",
+   "fx": [
+    "drips"
+   ],
+   "grade": "redonly"
+  },
+  {
+   "seconds": 1.0,
+   "pic": 1,
+   "focus": "face",
+   "move": "still",
+   "enter": "redflash",
+   "fx": [
+    "claws",
+    "drips"
+   ],
+   "grade": "redonly"
+  },
+  {
+   "seconds": 2.0,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 1,
+   "text": "drip",
+   "fx": [
+    "drips"
+   ],
+   "colour": "blood"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "black"
+  }
+ ]
+}

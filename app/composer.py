@@ -24,12 +24,17 @@ import copy
 import hashlib
 import json
 import math
+import random
 import re
 from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
+import ai_extras
+import ai_settings
+import readable
+import video_plan
 import db
 import spoilers
 
@@ -282,19 +287,28 @@ def candidates(conn, config, kind, idea="", limit=8):
     if idea:
         for i, r in enumerate(search.search_assets(conn, idea, limit=200)):
             order.setdefault(r["id"], i)
-    rows.sort(key=lambda r: (order.get(r["id"], 10_000), r["rel_path"]))
+    want = _words(idea)
+
+    def named(r):                                   # 'Mira' in the post finds Characters/Mira/...
+        return len(want & _words(re.sub(r"[_./-]", " ", (r.get("subpath") or "") + " " + r["filename"].rsplit(".", 1)[0])))
+    rows.sort(key=lambda r: (-named(r), order.get(r["id"], 10_000), r["rel_path"]))
     return rows[:limit]
 
 
 # ---------- designs ----------
+SHOWN_SIZES = ["4:5"]     # 16 Dec: the 9:16 still is hidden everywhere (it stays in the layout files); videos come
+                          # from the video templates (reels.py) instead
+
+
 def new_design(layout, picks=None, texts=None):
-    """A design from a layout: pictures and words by slot (missing words use the layout's sample text)."""
+    """A design from a layout: pictures and words by slot (missing words use the layout's sample text).
+    Only the sizes in SHOWN_SIZES are used."""
     sl = slots(layout)
     t = {k: v["sample"] or "" for k, v in sl.items() if v["type"] == "text"}
     t.update({k: str(v) for k, v in (texts or {}).items() if k in t})
     p = {k: v for k, v in (picks or {}).items() if k in sl and sl[k]["type"] == "image" and v}
     return {"layout": layout["id"], "layout_name": layout.get("name", layout["id"]), "picks": p, "texts": t,
-            "sizes": {s: copy.deepcopy(v) for s, v in layout["sizes"].items()}}
+            "sizes": {s: copy.deepcopy(v) for s, v in layout["sizes"].items() if s in SHOWN_SIZES}}
 
 
 def switch_layout(design, layout):
@@ -302,8 +316,22 @@ def switch_layout(design, layout):
     return new_design(layout, design.get("picks"), design.get("texts"))
 
 
-def _shade(style, strength, w, h):
+def _shade(style, strength, w, h, start=0.6):
     a = int(255 * max(0.0, min(1.0, float(strength))))
+    if style == "fade":                  # clear above start (share of the height), dark towards the bottom
+        y0 = int(h * max(0.0, min(0.98, float(start))))
+        ramp = Image.new("L", (1, h), 0)
+        for y in range(y0, h):
+            ramp.putpixel((0, y), int(a * ((y - y0) / max(1, h - y0)) ** 0.8))
+        out = Image.new("RGBA", (w, h), (8, 2, 3, 255))
+        out.putalpha(ramp.resize((w, h)))
+        return out
+    if style == "vignette":              # dark red corners, the middle stays clear
+        m = Image.radial_gradient("L").resize((int(w * 1.5), int(h * 1.5)))
+        m = m.crop((w // 4, h // 4, w // 4 + w, h // 4 + h)).point(lambda v: int(min(255, max(0, v - 60) * 1.7) * a / 255))
+        out = Image.new("RGBA", (w, h), (5, 0, 0, 255))
+        out.putalpha(m)
+        return out
     if style == "full":
         return Image.new("RGBA", (w, h), (0, 0, 0, a))
     if style == "left":
@@ -318,6 +346,97 @@ def _shade(style, strength, w, h):
     mask = g.point(lambda v: int(v * a / 255))
     out = Image.new("RGBA", (w, h), (0, 0, 0, 255))
     out.putalpha(mask)
+    return out
+
+
+# Lettering texture: the top colour of the words fades to a darker one, with grain and a worn print look.
+TEXTURE_LOW = {"#FAF0DE": (196, 170, 140), "#F4D082": (150, 100, 45), "#C62A20": (104, 10, 12),
+               "#F5F2EE": (172, 166, 166), "#F3F1EC": (172, 166, 166), "#C9B48A": (150, 100, 45),
+               "#5B6B7C": (100, 16, 12)}
+RIM = "#E62819"
+
+
+def _rgb(colour, fallback=(255, 255, 252)):
+    try:
+        h = str(colour).lstrip("#")
+        return tuple(int(h[k:k + 2], 16) for k in (0, 2, 4))
+    except ValueError:
+        return fallback
+
+
+def _textured(tl, colour, pad, lines, lh, size, s, seed):
+    """The words in tl (their shape is its transparency) filled with the texture, over a soft dark halo."""
+    import random
+    mask = tl.getchannel("A")
+    w, h = tl.size
+    top = _rgb(colour)
+    low = TEXTURE_LOW.get(str(colour).upper()) or tuple(int(v * 0.6) for v in top)
+    column = Image.new("RGB", (1, h), top)
+    for y in range(h):
+        row = min(max(0, (y - pad) // max(1, lh)), lines - 1)
+        t = min(1.0, max(0.0, (y - pad - row * lh) / max(1, size)))
+        column.putpixel((0, y), tuple(int(a + (b - a) * t) for a, b in zip(top, low)))
+    fill = column.resize((w, h))
+    rnd = random.Random(seed)
+
+    def noise(div):                                 # same pattern in the preview and the saved picture
+        nw, nh = max(1, int(w / s / div)), max(1, int(h / s / div))
+        return Image.frombytes("L", (nw, nh), rnd.randbytes(nw * nh)).resize((w, h), Image.BILINEAR)
+    grain = noise(3).point(lambda v: 255 if v > 90 else 165 + v // 2)
+    fill = ImageChops.multiply(fill, Image.merge("RGB", (grain,) * 3))
+    worn = noise(5).point(lambda v: 90 if v < 38 else 255)
+    halo = mask.filter(ImageFilter.MaxFilter(max(3, int(5 * s) | 1))).filter(ImageFilter.GaussianBlur(max(2, 9 * s)))
+    halo = halo.point(lambda v: min(255, int(v * (2 - v / 255))))
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sh.putalpha(halo)
+    off = int(6 * s)
+    out.alpha_composite(sh.crop((0, 0, w, max(1, h - off))), (0, off))
+    words = fill.convert("RGBA")
+    words.putalpha(ImageChops.multiply(mask, worn))
+    out.alpha_composite(words)
+    return out
+
+
+def _rim_light(im, colour, s):
+    """A warm tint and a lit red edge down both sides of a cut-out."""
+    a = im.getchannel("A")
+    rgb = im.convert("RGB")
+    rgb = Image.blend(rgb, ImageChops.multiply(rgb, Image.new("RGB", im.size, (235, 170, 165))), 0.6)
+    p = max(2, int(20 * s))
+    pad = Image.new("L", (im.width + 2 * p, im.height + 2 * p), 0)
+    pad.paste(a, (p, p))
+
+    def edge(dx):
+        moved = ImageChops.offset(pad, int(dx * s), int(5 * s))
+        return ImageChops.subtract(pad, moved).filter(ImageFilter.GaussianBlur(max(1, 3 * s))).crop(
+            (p, p, p + im.width, p + im.height))
+    lit = ImageChops.multiply(ImageChops.lighter(edge(-9), edge(9)), a)
+    rgb = Image.composite(ImageChops.screen(rgb, Image.new("RGB", im.size, _rgb(colour, _rgb(RIM)))), rgb, lit)
+    out = rgb.convert("RGBA")
+    out.putalpha(a)
+    return out
+
+
+def _glow(canvas, im, x, y, s, colour=(150, 10, 8)):
+    """A soft red halo behind a cut-out."""
+    p = max(4, int(70 * s))
+    a = Image.new("L", (im.width + 2 * p, im.height + 2 * p), 0)
+    a.paste(im.getchannel("A"), (p, p))
+    a = a.filter(ImageFilter.GaussianBlur(max(2, 28 * s))).point(lambda v: int(v * 0.55))
+    halo = Image.new("RGBA", a.size, colour + (0,))
+    halo.putalpha(a)
+    _paste(canvas, halo, x - p, y - p)
+
+
+def _feather(im, share):
+    """Fades out the bottom share of a picture."""
+    n = max(1, int(im.height * min(1.0, float(share))))
+    ramp = Image.new("L", (1, im.height), 255)
+    for y in range(im.height - n, im.height):
+        ramp.putpixel((0, y), int(255 * (im.height - 1 - y) / n))
+    out = im.copy()
+    out.putalpha(ImageChops.multiply(im.getchannel("A"), ramp.resize(im.size)))
     return out
 
 
@@ -340,6 +459,10 @@ def _place_image(src, layer, s):
         rgb = ImageEnhance.Brightness(rgb).enhance(float(layer.get("brightness", 1)))
         rgb = ImageEnhance.Contrast(rgb).enhance(float(layer.get("contrast", 1)))
         im = rgb.convert("RGBA")
+        im.putalpha(alpha)
+    if layer.get("tint"):                              # one flat colour in the picture's shape (ornaments)
+        alpha = im.getchannel("A")
+        im = Image.new("RGBA", im.size, _rgb(layer["tint"]) + (0,))
         im.putalpha(alpha)
     bw, bh = max(1, int(layer["w"] * s)), max(1, int((layer["h"] or layer["w"]) * s))
     fit = layer.get("fit", "contain")
@@ -441,7 +564,10 @@ def _draw_text(canvas, layer, text, fonts, s):
                 cx += d.textlength(ch, font=f) + sp * size
         else:
             d.text((lx, pad + i * lh + size * 0.86), line, font=f, fill=col, anchor="ls")
-    if layer.get("shadow", True):
+    if layer.get("texture"):
+        seed = sum(ord(c) * (i + 1) for i, c in enumerate(text)) % 100000
+        tl = _textured(tl, col, pad, len(lines), lh, size, s, seed)
+    elif layer.get("shadow", True):
         off = max(1, int(size * 0.04))
         sh = Image.new("RGBA", tl.size, (0, 0, 0, 0))
         sh.putalpha(tl.getchannel("A").point(lambda v: int(v * 0.85)))
@@ -728,7 +854,8 @@ def _paste(canvas, im, x, y):
 def layer_content(design, layer):
     """The picture path or the words a layer shows: its own (added layers) or its slot's."""
     if layer["type"] == "image":
-        return layer.get("src") or design.get("picks", {}).get(layer.get("slot", ""), "")
+        return (layer.get("src") or design.get("picks", {}).get(layer.get("slot", ""), "")
+                or layer.get("default", ""))           # a layout's own background until another is picked
     if layer["type"] == "text":
         if "text" in layer:
             return layer["text"]
@@ -754,7 +881,8 @@ def render(config, design, size="4:5", scale=1.0, skip=None, only=None, transpar
             continue
         t = layer["type"]
         if t == "shade":
-            canvas.alpha_composite(_shade(layer.get("style", "full"), layer.get("strength", 0.6), canvas.width, canvas.height))
+            canvas.alpha_composite(_shade(layer.get("style", "full"), layer.get("strength", 0.6), canvas.width, canvas.height,
+                                         layer.get("from", 0.6)))
         elif t == "rect":
             im = _rect(layer, s)
             rot = float(layer.get("rot", 0) or 0)
@@ -789,6 +917,11 @@ def render(config, design, size="4:5", scale=1.0, skip=None, only=None, transpar
                     _shaped(canvas, layer, None, 0, 0, s)
                 continue
             im, x, y = _place_image(src, layer, s)
+            if layer.get("feather"):
+                im = _feather(im, layer["feather"])
+            if layer.get("rim") and not framed:
+                im = _rim_light(im, layer["rim"], s)
+                _glow(canvas, im, x, y, s)
             if framed:
                 if layer.get("shadow"):
                     _shape_shadow(canvas, layer, s)
@@ -853,6 +986,12 @@ def save_as_layout(config, design, name, when):
         raise ValueError("Say when the AI should use this layout (one line).")
     lid = "own-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     sizes = copy.deepcopy(design["sizes"])
+    try:                                         # hidden sizes of the layout it came from are kept as they were
+        source = get_layout(config, design.get("layout", ""))
+        for s, v in source["sizes"].items():
+            sizes.setdefault(s, copy.deepcopy(v))
+    except (ValueError, KeyError, TypeError):
+        pass
     for size in sizes.values():
         for l in size["layers"]:
             if l["type"] == "text":
@@ -862,6 +1001,8 @@ def save_as_layout(config, design, name, when):
                 if not l.get("slot"):
                     l["slot"] = f"text{id(l) % 100000}"
             if l["type"] == "image":
+                if l.get("kind") == "background" and layer_content(design, l):
+                    l["default"] = layer_content(design, l)     # the background you chose stays with the layout
                 l.pop("src", None)
                 if not l.get("slot"):
                     l["slot"] = f"{l.get('kind', 'element')}{id(l) % 100000}"
@@ -877,18 +1018,42 @@ def save_as_layout(config, design, name, when):
 # ---------- the AI chooses ----------
 COMPOSE_SYSTEM = (
     "You design the picture for one social media post by choosing from what is listed. You never invent "
-    "pictures. Steps: pick the ONE layout that suits the post best (read its 'use for' line); for each of that "
-    "layout's picture slots pick one picture id of the right kind (never the same picture twice); for each text "
-    "slot write short words that fit (stay under the character limit; words come from the post idea only). "
+    "pictures. Steps: pick the ONE layout that suits the post best. Layout names are only labels: any listed layout "
+    "whose look and 'use for' line fit the post's theme and mood, and that has room for its pictures and words, is "
+    "fine; you don't have to pick the one whose name matches the post's words. For each of that "
+    "layout's picture slots pick one picture id of the right kind (never the same picture twice; prefer pictures "
+    "of the characters and books the post is about); for every text slot write NEW short words for this post (the "
+    "example only shows what kind of words go there: never copy it; stay under the character limit; facts come "
+    "from the post idea only; fill every text slot). "
+    "Then, only if it makes the post look better, you may also: add up to 2 elements (picture ids from the element "
+    "list) and up to 2 short lines of text (under 40 characters, e.g. a tagline or a date from the post idea) at a "
+    "spot; move a slot to a spot and/or make it smaller or bigger (never the background); change the colour of a "
+    "text slot or a shape (by its name) to one of the brand colours. Spots: top-left, top, top-right, left, centre, "
+    "right, bottom-left, bottom, bottom-right. Never put anything over a character's face or over other text. Leave "
+    "these out if the layout already works. "
+    "All text must be readable in a small Instagram grid thumbnail: every text box shows at least 70 px tall, so "
+    "keep to each text slot's character limit (words may run onto more lines) and use fewer, stronger words. "
+    "Also plan the post's short video (Reels, Shorts, TikTok): pick ONE video template that suits the post's mood; "
+    "give the picture ids it shows in order (characters, backgrounds, covers, crests or elements, up to 6; the "
+    "characters the post is about first), a book cover id for the ending, a background id to go behind cut-out "
+    "characters, its lines of NEW words (as many as the template asks; for a script template one screen per line) "
+    "and a short call to action. "
     "Reply with JSON only, no other words:\n"
-    '{"layout": "layout-id", "images": {"slot": 12}, "text": {"slot": "words"}, "why": "one short reason"}')
-DESC_WORDS = 18
+    '{"layout": "layout-id", "images": {"slot": 12}, "text": {"slot": "words"}, '
+    '"add_elements": [{"id": 31, "spot": "top-right"}], '
+    '"add_text": [{"words": "short line", "spot": "bottom", "font": "label", "colour": "#RRGGBB"}], '
+    '"move": {"slot": {"spot": "top", "size": "smaller"}}, "colours": {"slot or shape name": "#RRGGBB"}, '
+    '"video": {"template": "template-id", "pictures": [28, 3], "cover": 12, "backdrop": 3, "lines": ["words"], '
+    '"cta": "short call to action"}, "why": "one short reason"}')
+DESC_WORDS = 30
 CANDIDATES_PER_KIND = 6
+BACKGROUNDS_SHOWN = 30                     # the AI chooses from all your backgrounds, not only the first few
 
 
 SHORTLIST = 12                            # layouts the model is shown for one post (all 79 do not fit its memory)
 STOP = set("a an and the of for to in on at by with or is are be it its this that these those your you my me i "
-           "we our post posts about one two three new from what who how".split())
+           "we our post posts about one two three new from what who how now read latest today check more just here "
+           "it's".split())
 
 
 def _words(text):
@@ -896,26 +1061,116 @@ def _words(text):
             if w not in STOP}
 
 
-def shortlist_layouts(idea, layouts, n=SHORTLIST):
-    """The n layouts whose name and 'use for' line share the most words with the post idea (your own layouts get a
-    small head start); ties keep the layouts' order."""
+MIX = 1.5           # random nudge to each layout's score, so close matches come in a different order each time
+RECENT_LAYOUTS = 5  # layouts of the last AI designs that go to the back of the list
+
+
+def shortlist_layouts(idea, layouts, n=SHORTLIST, kind=None, recent=(), mix=0.0, rng=None):
+    """The n layouts that best match the post idea: words in a layout's id or name count three times as much as words
+    in its 'use for' line; your own layouts get a small head start; with kind (the kind of a picture you already
+    chose), layouts with a slot for it come first. Layouts in recent (used by the last AI designs) go behind the
+    others. mix adds a random nudge of up to that much to each score, so close matches are shuffled. Without mix,
+    ties keep the layouts' order."""
     want = _words(idea)
+    rng = rng or random
+    recent = set(recent or ())
     scored = []
     for i, lay in enumerate(layouts):
-        have = _words(" ".join((lay.get("id", "").replace("-", " "), lay.get("name", ""), lay.get("when", ""))))
-        score = len(want & have) + (0.5 if lay.get("own") else 0)
-        scored.append((-score, i, lay))
-    scored.sort(key=lambda t: (t[0], t[1]))
-    return [lay for _, _, lay in scored[:n]]
+        name = _words(lay.get("id", "").replace("-", " ") + " " + lay.get("name", ""))
+        when = _words(lay.get("when", "")) - name
+        score = 3 * len(want & name) + len(want & when) + (0.5 if lay.get("own") else 0)
+        if mix:
+            score += rng.uniform(0, mix)
+        fits = not kind or any(v["type"] == "image" and v["kind"] == kind for v in slots(lay).values())
+        scored.append(((not fits, lay["id"] in recent, -score, i), lay))
+    scored.sort(key=lambda t: t[0])
+    return [lay for _, lay in scored[:n]]
 
 
-def compose_candidates(conn, config, idea, layouts):
-    """{kind: [candidate rows]} for every picture kind the layouts use."""
+def recent_file(config):
+    return db.user_path(config, "cache/recent-layouts.json")
+
+
+def recent_layouts(config):
+    """The layouts of the last RECENT_LAYOUTS designs the AI made, oldest first."""
+    try:
+        ids = json.loads(recent_file(config).read_text(encoding="utf-8"))
+        return [i for i in ids if isinstance(i, str)][-RECENT_LAYOUTS:]
+    except (OSError, ValueError):
+        return []
+
+
+def remember_layout(config, layout_id):
+    """Notes the layout of a design the AI just made."""
+    ids = recent_layouts(config) + [layout_id]
+    f = recent_file(config)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(ids[-RECENT_LAYOUTS:]), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def clean_idea(config, text):
+    """The post idea as the designer should read it: no hashtags, no bold or heading marks, and none of your calls to
+    action (the lines in Branding/Captions/ctas.md), which would otherwise pull in unrelated layouts."""
+    t = text or ""
+    f = db.workspace_path(config) / "Branding" / "Captions" / "ctas.md"
+    if f.is_file():
+        for ln in spoilers.strip_drafts(f.read_text(encoding="utf-8")).splitlines():
+            cta = re.sub(r"^\s*[-*]\s+|\s*[|(].*$", "", ln).strip().strip(".!")
+            if len(cta) >= 8 and not ln.lstrip().startswith("#"):
+                t = re.sub(re.escape(cta) + r"[.!]?", " ", t, flags=re.I)
+    t = re.sub(r"(?<!\w)#\w+", " ", t)
+    t = re.sub(r"[*_`]+|^#+\s*", " ", t, flags=re.M)
+    return " ".join(t.split())
+
+
+def short_desc(text, n=30):
+    """A picture description without its label words ('Subject:', '1)', 'Colours & lighting:' ...), first n words."""
+    t = re.sub(r"\*\*|__", "", text or "")
+    t = re.sub(r"(^|\n)\s*(Cover:\s*)?(\d+[).]|[-*])?\s*", " ", t)
+    t = re.sub(r"\b[A-Z][A-Za-z /&]{2,40}:\s", " ", t)
+    return " ".join(t.split()[:n])
+
+
+def kind_of(rel_path):
+    """The picture kind of a file by its folder (Media/Characters/... -> character), or None."""
+    parts = (rel_path or "").split("/")
+    for k, (area, cat) in KINDS.items():
+        if len(parts) > 2 and parts[0] == area and parts[1] == cat:
+            return k
+    return None
+
+
+def compose_candidates(conn, config, idea, layouts, chosen=None, avoid=()):
+    """{kind: [candidate rows]} for every picture kind the layouts use. chosen (a picture path you already picked)
+    is put first in its kind, even if it is not a cut-out."""
     kinds = {v["kind"] for lay in layouts for v in slots(lay).values() if v["type"] == "image" and v["kind"]}
-    return {k: candidates(conn, config, k, idea, CANDIDATES_PER_KIND) for k in sorted(kinds) if k in KINDS}
+    kinds |= {"element", "character", "background", "cover"}   # added elements and the video (16 Dec)
+    out = {k: candidates(conn, config, k, idea, BACKGROUNDS_SHOWN if k == "background" else CANDIDATES_PER_KIND)
+           for k in sorted(kinds) if k in KINDS}
+    if avoid:                                     # 'choose again': last time's pictures go to the back of each list,
+        want = _words(idea)                       # except those of the characters and books the post is about
+        named = lambda r: want & _words(re.sub(r"[_./-]", " ", (r.get("subpath") or "") + " " + r["filename"].rsplit(".", 1)[0]))
+        for k, rows in out.items():
+            if k == "background":                  # every background is offered: last time's just goes to the back
+                out[k] = [r for r in rows if r["rel_path"] not in avoid] + [r for r in rows if r["rel_path"] in avoid]
+                continue
+            if len(rows) >= CANDIDATES_PER_KIND:  # fetch more so different ones can come forward
+                rows = candidates(conn, config, k, idea, CANDIDATES_PER_KIND * 2)
+            keep = [r for r in rows if r["rel_path"] not in avoid or named(r)]
+            out[k] = (keep + [r for r in rows if r not in keep])[:CANDIDATES_PER_KIND]
+    k = kind_of(chosen)
+    if k in out:
+        row = conn.execute("SELECT id, rel_path, filename, subpath, description, width, height FROM assets "
+                           "WHERE rel_path=? AND kind='image'", (chosen,)).fetchone()
+        if row:
+            out[k] = [dict(row)] + [r for r in out[k] if r["rel_path"] != chosen][:CANDIDATES_PER_KIND - 1]
+    return out
 
 
-def compose_turn(config, idea, layouts, cands):
+def compose_turn(config, idea, layouts, cands, chosen=None, videos=None, avoid=None):
     """(messages, info) for one model call that chooses the layout, pictures and words."""
     import chat
     words = (idea or "").split()
@@ -924,31 +1179,61 @@ def compose_turn(config, idea, layouts, cands):
         sl = slots(lay)
         pics = ", ".join(f"{k} ({v['kind']}{': ' + v['hint'] if v.get('hint') else ''})"
                          for k, v in sl.items() if v["type"] == "image")
-        txt = ", ".join(f"{k} (max {v.get('max_chars') or 40} characters)" for k, v in sl.items() if v["type"] == "text")
-        lay_lines.append(f"- {lay['id']}: use for {lay.get('when', '')}\n  pictures: {pics}\n  text: {txt}")
+        txt = ", ".join(f"{k} (e.g. \"{' '.join((v.get('sample') or '').split())[:40]}\", max {text_limit(lay, k)} "
+                        "characters)" for k, v in sl.items() if v["type"] == "text")
+        shapes = sorted({l["label"] for s in lay["sizes"].values() for l in s["layers"]
+                         if l["type"] in ("rect", "shape") and l.get("label")})
+        lay_lines.append(f"- {lay['id']}: use for {lay.get('when', '')}\n  pictures: {pics}\n  text: {txt}"
+                         + (f"\n  shapes: {', '.join(shapes)}" if shapes else ""))
     pic_lines = []
     for kind, rows in cands.items():
         pic_lines.append(f"{kind}:")
         for r in rows:
-            d = " ".join((r.get("description") or "").split()[:DESC_WORDS])
+            d = short_desc(r.get("description"), DESC_WORDS)
             pic_lines.append(f"  id {r['id']}: {r['subpath'] + '/' if r.get('subpath') else ''}{r['filename']}: {d}")
-    user = ("Post idea:\n" + " ".join(words[:250]) + "\n\nLayouts:\n" + "\n".join(lay_lines) +
-            "\n\nPictures:\n" + "\n".join(pic_lines))
+    pick = ""
+    k = kind_of(chosen)
+    row = next((r for r in cands.get(k, []) if r["rel_path"] == chosen), None) if k else None
+    if row:
+        pick = (f"\n\nAlready chosen by the author: picture id {row['id']} ({k}). Use it in a {k} slot, and pick a "
+                f"layout that has one.")
+    again = ""
+    if avoid:
+        ids = [str(r["id"]) for rows in cands.values() for r in rows if r["rel_path"] in set(avoid.get("pictures") or [])]
+        again = ("\n\nThe author asked for a NEW design: make it clearly different from the last one. Use different "
+                 "pictures" + (f" (not ids {', '.join(sorted(set(ids)))})" if ids else "") + ", except pictures of the "
+                 "characters and books the post is about, and a different layout and video template.")
+    user = ("Post idea:\n" + " ".join(words[:250]) + pick + again + "\n\nLayouts:\n" + "\n".join(lay_lines) +
+            "\n\nPictures:\n" + "\n".join(pic_lines) + "\n\nBrand colours: " + ", ".join(colours(config)) +
+            "\nFonts for added text: heading, label, quote, accent" +
+            ("\n\nVideo templates:\n" + "\n".join(video_plan.prompt_lines(videos)) if videos else ""))
     messages = [{"role": "system", "content": COMPOSE_SYSTEM}, {"role": "user", "content": user}]
     chat.log_prompt(messages)
     tokens = chat._tokens(messages)
-    info = {"tokens": tokens, "think": False, "n_pred": int(config.get("compose_max_tokens", 500)),
-            "num_ctx": max(int(config.get("chat_num_ctx", 4096)), 6144,
-                           -(-(tokens + int(config.get("compose_max_tokens", 500)) + 300) // 1024) * 1024),
-            "temperature": 0.3, "notes": [],
+    n_pred = ai_settings.get(config, "compose_max_tokens")
+    info = {"tokens": tokens, "think": False, "n_pred": n_pred,
+            "num_ctx": max(ai_settings.get(config, "compose_num_ctx"),     # the box is the minimum: more if needed
+                           -(-(tokens + n_pred + 300) // 1024) * 1024),
+            "temperature": ai_settings.get(config, "compose_temperature"), "notes": [],
             "notices": [], "sources": [], "how": "designing the post picture", "mode": None,
             "read_seconds": int(tokens / float(config.get("read_tokens_per_sec", 20)))}
     return messages, info
 
 
-def parse_compose(text, layouts, cands):
+def text_limit(lay, slot):
+    """Most characters for a text slot: its own limit, and what fits at the smallest readable size in every size."""
+    limit = int(slots(lay).get(slot, {}).get("max_chars") or 60)
+    for s in lay["sizes"].values():
+        for l in s["layers"]:
+            if l["type"] == "text" and l.get("slot") == slot:
+                limit = min(limit, readable.capacity(l, s["w"]))
+    return max(4, limit)
+
+
+def parse_compose(text, layouts, cands, chosen=None, config=None, videos=None):
     """The model's choice as a design. Anything unreadable or not offered is replaced: first layout, best-matching
-    pictures, the layout's sample words. Returns (design, used_ai)."""
+    pictures, the layout's sample words. Its extra choices (added elements and text, moves, colours) are applied by
+    ai_extras, within the rules. Returns (design, used_ai)."""
     by_id = {l["id"]: l for l in layouts}
     m = re.search(r"\{.*\}", text or "", re.S)
     try:
@@ -963,6 +1248,12 @@ def parse_compose(text, layouts, cands):
     offered = {kind: {r["id"]: r for r in rows} for kind, rows in cands.items()}
     picks, taken = {}, set()
     images = data.get("images") if isinstance(data.get("images"), dict) else {}
+    k = kind_of(chosen)
+    row = next((r for r in cands.get(k, []) if r["rel_path"] == chosen), None) if k else None
+    if row and row["id"] not in [_int(x) for x in images.values()]:       # the author's picture always goes in
+        slot = next((n for n, v in sl.items() if v["type"] == "image" and v["kind"] == k), None)
+        if slot:
+            images = {**images, slot: row["id"]}
     for slot, v in sl.items():
         if v["type"] != "image":
             continue
@@ -979,12 +1270,30 @@ def parse_compose(text, layouts, cands):
     given = data.get("text") if isinstance(data.get("text"), dict) else {}
     for slot, v in sl.items():
         if v["type"] == "text" and isinstance(given.get(slot), str) and given[slot].strip():
-            limit = int(v.get("max_chars") or 60)
+            limit = text_limit(lay, slot)
             t = " ".join(given[slot].split())
             texts[slot] = t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0]
     design = new_design(lay, picks, texts)
     design["why"] = str(data.get("why", ""))[:300]
+    dims = {r["rel_path"]: (r.get("width") or 0, r.get("height") or 0) for rows in cands.values() for r in rows}
+    brand = colours(config) if config else DEFAULT_COLOURS
+    design["ai_changes"] = ai_extras.apply(design, data, cands, brand, dims, sl) if used_ai else []
+    if videos is not None:                         # the video half: template, pictures, words (16 Dec)
+        design["video"] = video_plan.parse(data, videos, cands, design)
+    if config:                                     # every AI design: text readable in the Instagram grid (16 Dec)
+        draw = lambda d, size, scale, skip: render(config, d, size, scale=scale, skip=skip)
+        design["readable_changes"] = readable.apply(design, config, brand, dims, draw)
     return design, used_ai
+
+
+def _int(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+DEFAULT_COLOURS = ["#F3F1EC", "#C9B48A", "#8E8E8E", "#5B6B7C", "#111214"]
 
 
 def colours(config):
@@ -995,4 +1304,4 @@ def colours(config):
         for h in re.findall(r"#[0-9A-Fa-f]{6}\b", spoilers.strip_drafts(md.read_text(encoding="utf-8"))):
             if h.upper() not in found:
                 found.append(h.upper())
-    return found or ["#F3F1EC", "#C9B48A", "#8E8E8E", "#5B6B7C", "#111214"]
+    return found or list(DEFAULT_COLOURS)

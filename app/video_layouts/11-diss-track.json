@@ -1,0 +1,111 @@
+{
+ "id": "diss-track",
+ "name": "Diss Track",
+ "mood": "Slam",
+ "order": 11,
+ "about": "Very fast cuts, shakes and flashes. Best with a fast song.",
+ "lines": [
+  "You thought you won",
+  "Watch me"
+ ],
+ "scenes": [
+  {
+   "seconds": 0.5,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "cut"
+  },
+  {
+   "seconds": 0.5,
+   "pic": 0,
+   "focus": "bottom",
+   "move": "still",
+   "enter": "cut"
+  },
+  {
+   "seconds": 0.5,
+   "pic": 1,
+   "focus": "face",
+   "move": "still",
+   "enter": "shake"
+  },
+  {
+   "seconds": 0.8,
+   "pic": 0,
+   "focus": "full",
+   "move": "push",
+   "enter": "flash"
+  },
+  {
+   "seconds": 0.4,
+   "pic": 1,
+   "focus": "left",
+   "move": "still",
+   "enter": "cut"
+  },
+  {
+   "seconds": 0.4,
+   "pic": 1,
+   "focus": "right",
+   "move": "still",
+   "enter": "cut"
+  },
+  {
+   "seconds": 1.2,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "redflash",
+   "line": 0,
+   "text": "slam",
+   "colour": "blood"
+  },
+  {
+   "seconds": 0.5,
+   "pic": 0,
+   "focus": "middle",
+   "move": "push",
+   "enter": "zoom"
+  },
+  {
+   "seconds": 0.5,
+   "pic": 0,
+   "focus": "face",
+   "move": "still",
+   "enter": "shake",
+   "grade": "redonly"
+  },
+  {
+   "seconds": 0.4,
+   "pic": 1,
+   "focus": "face",
+   "move": "still",
+   "enter": "flash"
+  },
+  {
+   "seconds": 0.4,
+   "pic": 0,
+   "focus": "top",
+   "move": "still",
+   "enter": "cut"
+  },
+  {
+   "seconds": 1.2,
+   "pic": 0,
+   "focus": "full",
+   "move": "push",
+   "enter": "zoom",
+   "line": 1,
+   "text": "slam",
+   "at": "bottom"
+  },
+  {
+   "seconds": 1.8,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "flash"
+  }
+ ]
+}

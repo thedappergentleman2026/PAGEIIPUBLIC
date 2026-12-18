@@ -1,6 +1,9 @@
 """Checks whether the Ollama model can read an image, and how long it takes.
-Usage: python test_vision.py "C:\\path\\to\\image.png" [max_side_pixels]
+Usage (from the Social folder): python tools\\test_vision.py "C:\\path\\to\\image.png" [max_side_pixels]
 Ollama must be running. Default: image shrunk to 512 px on its longest side."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))   # the app's code
 import sys, json, base64, io, time
 from pathlib import Path
 import requests

@@ -14,19 +14,32 @@ ROOT_DIR = APP_DIR.parent                     # the Social folder
 USER_DIR = ROOT_DIR / "user"                  # user/: your files
 FOLDERS = ["Knowledge Base", "Media", "Branding", "Marketing", "Output"]
 SUBFOLDERS = {"Marketing": ["Persona", "ICPs", "Content Pillars", "Wildcard"],
-              "Branding": ["Voice", "Business", "Captions", "Author Photo"]}   # created if missing; you can rename or add more
+              "Branding": ["Voice", "Business", "Captions", "Marketing", "Author Photo"]}   # created if missing; you can rename or add more
 
 
 def load_config():
     """user/config.json, or the file named by SOCIAL_APP_CONFIG (used by the tests).
     On a new install it is created from config.example.json."""
-    path = Path(os.environ.get("SOCIAL_APP_CONFIG") or (USER_DIR / "config.json"))
+    path = config_file()
     if not path.exists() and (ROOT_DIR / "config.example.json").exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text((ROOT_DIR / "config.example.json").read_text(encoding="utf-8"), encoding="utf-8")
     config = json.loads(path.read_text(encoding="utf-8"))
     config.setdefault("_base_dir", str(path.resolve().parent))
     return config
+
+
+def config_file():
+    return Path(os.environ.get("SOCIAL_APP_CONFIG") or (USER_DIR / "config.json"))
+
+
+def save_settings(config, updates):
+    """Writes these settings into config.json (other settings kept) and into the running config."""
+    path = config_file()
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    data.update(updates)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    config.update(updates)
 
 
 def user_path(config, value):

@@ -42,15 +42,15 @@ def test_previews_use_her_pictures_and_are_kept(api, config, workspace, composer
     assert {d["picks"]["character"], d["picks"]["character2"]} == {composer_library["mira-cutout.png"],
                                                                      composer_library["orrin-cutout.png"]}
     assert "mira-scene" not in json.dumps(d["picks"])                     # not a cut-out
-    src = api.gallery_thumb("character-duo", "9:16")
+    src = api.gallery_thumb("character-duo", "4:5")
     assert src.startswith("data:image/jpeg;base64,") and len(base64.b64decode(src.split(",")[1])) > 1000
     cache = workspace.parent / "cache" / "layouts"                        # user/cache/layouts (next to config.json)
-    files = list(cache.glob("character-duo-9x16-*.jpg"))
+    files = list(cache.glob("character-duo-4x5-*.jpg"))
     assert len(files) == 1
     first = files[0].stat().st_mtime_ns
-    assert api.gallery_thumb("character-duo", "9:16") == src and files[0].stat().st_mtime_ns == first   # kept, not made again
+    assert api.gallery_thumb("character-duo", "4:5") == src and files[0].stat().st_mtime_ns == first   # kept, not made again
     pic = workspace / composer_library["mira-cutout.png"]
     os.utime(pic, (pic.stat().st_atime + 10, pic.stat().st_mtime + 10))                      # her picture changed
-    api.gallery_thumb("character-duo", "9:16")
-    again = list(cache.glob("character-duo-9x16-*.jpg"))
+    api.gallery_thumb("character-duo", "4:5")
+    again = list(cache.glob("character-duo-4x5-*.jpg"))
     assert len(again) == 1 and again[0].name != files[0].name             # made again, old one removed

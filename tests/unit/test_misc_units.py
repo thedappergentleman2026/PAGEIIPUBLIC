@@ -44,3 +44,30 @@ def test_chunk_markdown_splits_long_sections_at_paragraphs():
     chunks = kb_index.chunk_markdown(text, max_words=250)
     assert [h for h, _ in chunks] == ["A", "A", "A", "A > A2", "B"]
     assert all(len(b.split()) <= 250 for _, b in chunks)
+
+
+def test_no_every_10_seconds_snapshot_unless_asked(monkeypatch, tmp_path):
+    """16 Dec: taking the snapshot while the window was busy crashed the app, so it is off unless asked for."""
+    import faulthandler
+    import logger
+    calls = []
+    monkeypatch.setattr(logger, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(faulthandler, "dump_traceback_later", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(faulthandler, "enable", lambda *a, **k: None)
+    monkeypatch.delenv("SOCIAL_APP_HANG_LOG", raising=False)
+    logger.setup("test", hang_dump=True)
+    assert not calls
+    monkeypatch.setenv("SOCIAL_APP_HANG_LOG", "1")
+    logger.setup("test", hang_dump=True)
+    assert calls
+
+
+def test_no_python_file_gives_a_warning_when_it_starts():
+    """16 Dec: a backslash in logger.py's notes ('app\\main.py') showed a SyntaxWarning every time the app opened."""
+    import warnings
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    for f in [*root.glob("app/*.py"), *root.glob("tools/*.py")]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            compile(f.read_text(encoding="utf-8"), str(f), "exec")

@@ -2,7 +2,7 @@
 Kept thin on purpose: behaviour is tested at the Api level in tests/system."""
 import pytest
 
-TABS = ["library", "review", "search", "chat", "layouts", "books", "drafts", "workshops"]
+TABS = ["library", "review", "search", "chat", "layouts", "books", "drafts", "workshops", "settings"]
 
 
 @pytest.mark.parametrize("tab", TABS)
@@ -114,7 +114,9 @@ def test_design_the_post_picture(page, fake_ollama, composer_library, workspace,
         if body["messages"][0]["content"].startswith("You design the picture"):
             ids = re.findall(r"id (\d+): Mira/mira-cutout", body["messages"][-1]["content"])
             return [json.dumps({"layout": "new-chapter", "images": {"character": int(ids[0])},
-                                "text": {"number": "7", "title": "Out now"}, "why": "a chapter post"})]
+                                "text": {"number": "7", "title": "Out now"}, "why": "a chapter post",
+                                "video": {"template": "character-reveal", "pictures": [int(ids[0])],
+                                          "lines": ["Meet...", "Mira", "She keeps the lantern"], "cta": "Read ch 7"}})]
         return ["Fake answer."]
     fake_ollama.reply = reply
     page.click("#tab-chat")
@@ -141,58 +143,44 @@ def test_design_the_post_picture(page, fake_ollama, composer_library, workspace,
     page.mouse.up()
     moved = page.locator("#dz-boxes .dzb.sel").bounding_box()
     assert abs(moved["x"] - box["x"] - 40) < 3
-    page.click("#dz-s916")
-    page.wait_for_function("document.getElementById('dz-stage').clientHeight > document.getElementById('dz-stage').clientWidth * 1.6")
+    assert not page.locator("#dz-s916").count()                          # 16 Dec: no 9:16 still
     page.click("[data-testid=designer-save]")
     page.wait_for_selector("#dz-status >> text=It is now this post's picture", timeout=15000)
-    # video effects: a second effect (not the same as the first) in your own colour
-    page.select_option("#dz-vpart2", "embers")                           # same as Effect 1: refused
-    page.wait_for_selector("text=Pick a different one")
-    assert page.input_value("#dz-vpart2") == "none"
-    page.select_option("#dz-vpart2", "mist")
-    page.fill("#dz-vcol2", "#336699")
-    page.dispatch_event("#dz-vcol2", "change")
-    assert page.is_checked("#dz-vown2")
-    assert page.evaluate("D.motion.particles2") == "mist" and page.evaluate("D.motion.colour2") == "#336699"
-    page.check("#dz-vred")
-    page.check("#dz-vheart")
-    assert page.evaluate("[D.motion.heartbeat, D.motion.red_glow]") == [True, True]
-    page.click("#dz-top >> text=Undo")                                   # undo puts the controls back too
-    assert not page.is_checked("#dz-vheart") and page.is_checked("#dz-vred")
-    # text effects are set on each text box (tall size)
-    page.click("#dz-layers .dzl >> text=7")
-    page.select_option("[data-testid=dz-text-in]", "burn")
-    page.select_option("[data-testid=dz-text-fx]", "drip")
-    assert page.evaluate("[D.sizes['9:16'].layers[dzSel].text_in, D.sizes['9:16'].layers[dzSel].text_fx]") == ["burn", "drip"]
-    page.click("#dz-s45")
-    page.click("#dz-layers .dzl >> text=7")
-    page.wait_for_selector("#dz-props >> text=switch to the tall size")
-    page.click("#dz-s916")
+    assert not page.locator("#dz-vpart2").count() and not page.locator("[data-testid=make-video]").count()
     # pictures can take a shape and a frame line
     page.click("#dz-layers .dzl >> text=Character")
     page.select_option("[data-testid=dz-shape]", "circle")
     page.check("#dz-props >> text=Frame line")
-    assert page.evaluate("[D.sizes['9:16'].layers[dzSel].shape, D.sizes['9:16'].layers[dzSel].frame_width]") == ["circle", 3]
+    assert page.evaluate("[D.sizes['4:5'].layers[dzSel].shape, D.sizes['4:5'].layers[dzSel].frame_width]") == ["circle", 3]
     page.select_option("[data-testid=dz-shape]", "torn")
-    assert page.evaluate("D.sizes['9:16'].layers[dzSel].shape") == "torn"
+    assert page.evaluate("D.sizes['4:5'].layers[dzSel].shape") == "torn"
     # ornaments can change to another icon
-    page.evaluate("D.sizes['9:16'].layers.push({type: 'shape', shape: 'stars', label: 'Stars', x: 100, y: 100, w: 300,"
-                  " h: 60, color: '#C9B48A'}); dzSelect(D.sizes['9:16'].layers.length - 1)")
+    page.evaluate("D.sizes['4:5'].layers.push({type: 'shape', shape: 'stars', label: 'Stars', x: 100, y: 100, w: 300,"
+                  " h: 60, color: '#C9B48A'}); dzSelect(D.sizes['4:5'].layers.length - 1)")
     page.select_option("[data-testid=dz-ornament]", "crown")
     assert page.evaluate("dzLayer().shape") == "crown"
-    # moving tall video (small and fast for the test)
-    import shutil
-    import animate
-    if shutil.which("ffmpeg"):
-        monkeypatch.setattr(animate, "FPS", 4)
-        monkeypatch.setattr(animate, "LOOP_SECONDS", 2)
-        page.select_option("#dz-vlen", "15")
-        page.click("[data-testid=make-video]")
-        page.wait_for_selector("#dz-vstatus >> text=Saved to Output/Videos/", timeout=60000)
-        assert len(list((workspace / "Output" / "Videos").glob("*/video-9x16.mp4"))) == 1
+    # the Video tab: the video maker filled in with the AI's plan for this post, and back to the picture
+    page.click("[data-testid=dz-to-video]")
+    page.wait_for_selector("[data-testid=vl-post] >> text=Character Reveal", timeout=10000)
+    assert page.evaluate("vl.id") == "character-reveal" and page.evaluate("vl.pics.length") == 1
+    assert page.input_value("#vl-lines input[data-i='1']") == "Mira" and page.input_value("#vl-cta") == "Read ch 7"
+    page.click("[data-testid=vl-back-to-post]")
+    page.wait_for_selector("#designer.open")
+    assert page.input_value("#dz-layout") == "new-chapter"
+    # choose again: the AI is asked for a clearly different design
+    import time
+    asked = len(fake_ollama.requests)
+    page.click("#dz-aibtn")
+    for _ in range(150):
+        if len(fake_ollama.requests) > asked:
+            break
+        time.sleep(0.1)
+    sent = fake_ollama.requests[-1]["messages"][-1]["content"]
+    page.wait_for_function("document.getElementById('dz-busy').style.display === 'none'", timeout=15000)
+    assert "clearly different" in sent and "- new-chapter:" not in sent and "- character-reveal:" not in sent
     page.click("#dz-top >> text=Close")
     page.wait_for_selector("#pp-chosen >> text=post-4x5.png")
-    assert len(list((workspace / "Output" / "Composed").glob("*/post-9x16.png"))) == 1
+    assert not list((workspace / "Output" / "Composed").glob("*/post-9x16.png"))
 
 
 
@@ -226,8 +214,7 @@ def test_layouts_tab_previews_favourites_and_use(page, composer_library):
     page.wait_for_selector("[data-testid=lg-note] >> text=1 favourite")
     page.click("#lg-groups >> text=Favourites")
     page.wait_for_function("document.querySelectorAll('[data-testid=lg-card]').length === 1")
-    page.click("[data-testid=lg-size-916]")
-    page.wait_for_selector("#lg-grid img.tall")
+    assert not page.locator("[data-testid=lg-size-916]").count()          # 16 Dec: 4:5 only
     page.click("[data-testid=lg-card][data-id=giveaway] [data-testid=lg-use]")
     page.wait_for_selector("#designer.open")
     page.wait_for_function("document.getElementById('dz-layout').value === 'giveaway'", timeout=10000)
@@ -246,7 +233,7 @@ def test_designer_from_the_menu_without_a_post(page, composer_library, workspace
     page.click("[data-testid=designer-save]")
     page.wait_for_selector("#dz-status >> text=Saved to", timeout=15000)
     saved = list((workspace / "Output" / "Composed").glob("* Menu test"))
-    assert len(saved) == 1 and (saved[0] / "post-4x5.png").is_file() and (saved[0] / "post-9x16.png").is_file()
+    assert len(saved) == 1 and (saved[0] / "post-4x5.png").is_file() and not (saved[0] / "post-9x16.png").exists()
     page.click("#dz-top >> text=Close")
     # a post opened afterwards gets the normal post designer back
     page.click("#tab-chat")
@@ -258,3 +245,132 @@ def test_designer_from_the_menu_without_a_post(page, composer_library, workspace
     page.wait_for_selector("#designer.open")
     page.wait_for_selector("#dz-title >> text=Post picture")
     assert page.is_visible("#dz-aibtn") and not page.is_visible("[data-testid=dz-name]")
+
+
+def test_drag_a_layer_to_change_what_is_in_front(page, composer_library):
+    page.click("[data-testid=open-designer]")
+    page.wait_for_function("document.querySelectorAll('#dz-layers .dzl').length > 3", timeout=10000)
+    labels = lambda: page.eval_on_selector_all("#dz-layers .dzl", "els => els.map(e => e.dataset.i + ':' + e.textContent.trim())")
+    before = labels()
+    bottom = before[-1].split(":", 1)[1]                                       # the backmost layer (the background)
+    page.drag_and_drop("#dz-layers .dzl >> nth=-1", "#dz-layers .dzl >> nth=0")
+    page.wait_for_function("document.querySelector('#dz-layers .dzl').textContent.trim() === " + repr(bottom))
+    after = labels()
+    assert len(after) == len(before) and after[0].split(":", 1)[1] == bottom
+    page.click("#dz-top >> text=Undo")
+    page.wait_for_function("document.querySelector('#dz-layers .dzl').textContent.trim() === " + repr(before[0].split(":", 1)[1]))
+
+
+def test_settings_model_picker(page):
+    page.click("#tab-settings")
+    page.wait_for_selector("[data-testid=set-model-status] >> text=In use: fake-model")
+    assert page.locator("#set-model option").count() == 2
+    page.select_option("#set-model", "other-model:7b")
+    page.click("[data-testid=set-model-use]")
+    page.wait_for_selector("[data-testid=set-model-status] >> text=In use: other-model:7b")
+
+
+def test_settings_ai_settings(page):
+    page.click("#tab-settings")
+    page.wait_for_selector("[data-testid=set-chat_temperature]")
+    assert page.input_value("[data-testid=set-chat_temperature]") == "0.7"
+    assert page.locator("#set-jobs .setjob").count() == 5
+    assert page.input_value("[data-testid=set-describe_temperature]") == ""        # the model's own
+    assert page.input_value("[data-testid=set-describe_num_ctx]") == ""
+    assert page.locator("[data-testid=set-chat_num_ctx] option").all_inner_texts() == [
+        "4096", "6144", "8192", "12288", "16384", "24576", "32768"]
+    assert page.input_value("[data-testid=set-chat_num_ctx]") == "4096"
+    page.select_option("[data-testid=set-chat_num_ctx]", "12288")
+    n = page.locator("#set-cores option").count()
+    assert n >= 1 and page.input_value("#set-cores") == str(n)                    # starts at all cores
+    page.fill("[data-testid=set-chat_temperature]", "5")
+    page.click("[data-testid=set-ai-save]")
+    page.wait_for_selector("[data-testid=set-ai-status] >> text=between 0 and 2")
+    page.fill("[data-testid=set-chat_temperature]", "0.9")
+    page.click("[data-testid=set-ai-save]")
+    page.wait_for_selector("[data-testid=set-ai-status] >> text=Saved")
+    page.click("[data-testid=set-ai-undo]")
+    page.wait_for_selector("[data-testid=set-chat_temperature]")
+    assert page.input_value("[data-testid=set-chat_temperature]") == "0.9"
+    assert page.input_value("[data-testid=set-chat_num_ctx]") == "12288"
+
+
+def test_settings_page_scrolls(page):
+    page.set_viewport_size({"width": 1000, "height": 600})
+    page.click("#tab-settings")
+    page.wait_for_selector("[data-testid=set-ai-save]")
+    box = page.locator("[data-testid=settingsview]")
+    assert box.evaluate("e => e.scrollHeight > e.clientHeight")           # taller than the window
+    box.hover()
+    page.mouse.wheel(0, 3000)
+    page.wait_for_function("document.querySelector('#settingsview').scrollTop > 0")
+    assert page.locator("[data-testid=set-ai-save]").is_visible()
+
+
+def test_describing_progress_in_the_side_panel(page, api):
+    api._describer.state.update(running=True, done=1, total=5, current="Branding/Author Photo/me.png")
+    page.wait_for_selector("[data-testid=describe-status] >> text=Describing new pictures: 2 of 5", timeout=8000)
+    api._describer.state.update(running=False, done=5, error="")
+    page.wait_for_selector("#toast >> text=Described 5 new pictures", timeout=8000)
+
+
+def test_settings_buffer_key_and_connection(page, fake_buffer):
+    page.click("#tab-settings")
+    page.wait_for_selector("[data-testid=set-buffer-status] >> text=No key yet")
+    assert page.get_attribute("[data-testid=set-buffer-key]", "type") == "password"
+    page.fill("[data-testid=set-buffer-key]", "test-buffer-key-1234")
+    page.click("[data-testid=set-buffer-save]")
+    page.wait_for_selector("[data-testid=set-buffer-status] >> text=Sam Writer", timeout=8000)
+    status = page.inner_text("[data-testid=set-buffer-status]")
+    assert "Facebook: connected" in status and "TikTok: disconnected" in status
+    assert page.input_value("[data-testid=set-buffer-key]") == ""                       # never shown again
+    assert "ends in 1234" in page.get_attribute("[data-testid=set-buffer-key]", "placeholder")
+
+
+def test_publish_a_post_as_buffer_drafts(page, fake_ollama, fake_buffer, approved_images, api, workspace):
+    import json
+    import re
+
+    def reply(body):
+        if body["messages"][0]["content"].startswith("You choose images"):
+            first = re.search(r"id (\d+):", body["messages"][-1]["content"]).group(1)
+            return [json.dumps({"images": [{"id": int(first), "why": "best match"}]})]
+        return ["Fake answer."]
+    fake_ollama.reply = reply
+    api.buffer_key_save("test-buffer-key-1234")
+    vid = workspace / "Output" / "Videos" / "2026-12-17 120000 Character Reveal" / "video-9x16.mp4"
+    vid.parent.mkdir(parents=True)
+    vid.write_bytes(b"fake mp4")
+    page.click("#tab-chat")
+    page.fill("#cmsg", "Write an Instagram caption about Mira and her lantern")
+    page.click("#cinput >> text=Send")
+    page.wait_for_selector(".bubble.assistant >> text=Fake answer.", timeout=10000)
+    page.click("text=Make this a post")
+    page.wait_for_selector("#postpanel.open")
+    page.check("#pp-plats input[value=YouTube]")
+    page.click("text=Suggest one image")
+    page.wait_for_selector("#pp-chosen .ppimg >> text=best match", timeout=10000)
+    page.click("#pp-pub summary")
+    page.wait_for_selector("[data-testid=pub-what-Instagram]")
+    assert page.input_value("[data-testid=pub-what-Instagram]") == "pic"
+    assert page.locator("[data-pub]").count() == 1                                     # only ticked Buffer platforms
+    assert page.input_value("[data-testid=yt-title]").startswith("Write an Instagram caption")
+    assert page.input_value("[data-testid=pub-when]") == "draft"                       # the safe choice first
+    page.select_option("[data-testid=pub-when]", "now")
+    page.click("[data-testid=pub-send]")
+    page.wait_for_selector("[data-testid=pub-status] >> text=goes live straight away")
+    assert fake_buffer.posts == []                                                     # asks before posting now
+    page.select_option("[data-testid=pub-when]", "draft")
+    page.click("[data-testid=pub-send]")
+    page.wait_for_selector("[data-testid=pub-result-Instagram] >> text=Saved as a draft in Buffer", timeout=10000)
+    assert fake_buffer.posts[0]["text"] == "Fake answer." and fake_buffer.posts[0]["saveToDraft"] is True
+    page.click("[data-testid=pub-check]")
+    page.wait_for_selector("[data-testid=pub-result-Instagram] >> text=Posted", timeout=8000)
+
+
+def test_change_background_and_textured_lettering_in_designer(page, composer_library):
+    page.click("nav >> text=Designer")
+    page.wait_for_function("document.getElementById('dz-img').src.startsWith('data:image/jpeg')", timeout=10000)
+    page.click("[data-testid=dz-background]")
+    page.click("#dz-pickgrid > * >> nth=0")
+    page.wait_for_function("Object.keys(D.picks).some(k => (D.picks[k] || '').startsWith('Media/Backgrounds/'))")

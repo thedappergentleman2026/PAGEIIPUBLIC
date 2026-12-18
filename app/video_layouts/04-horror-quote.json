@@ -1,0 +1,79 @@
+{
+ "id": "horror-quote",
+ "name": "Horror Quote",
+ "mood": "Horror",
+ "order": 4,
+ "about": "A quote, then black, then dripping words that slam in.",
+ "lines": [
+  "The line that starts it",
+  "to make you beg",
+  "as I tear you down",
+  "The last word"
+ ],
+ "scenes": [
+  {
+   "seconds": 2.4,
+   "pic": 0,
+   "focus": "full",
+   "move": "push",
+   "enter": "black",
+   "line": 0,
+   "text": "fade",
+   "fx": [
+    "heartbeat"
+   ],
+   "leave": "black",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 1,
+   "text": "drip",
+   "colour": "blood",
+   "leave": "black"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 2,
+   "text": "drip",
+   "colour": "blood"
+  },
+  {
+   "seconds": 1.6,
+   "pic": 1,
+   "focus": "face",
+   "move": "push",
+   "enter": "redflash",
+   "fx": [
+    "heartbeat"
+   ],
+   "grade": "redonly"
+  },
+  {
+   "seconds": 2.0,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 3,
+   "text": "drip",
+   "colour": "blood",
+   "leave": "black"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "black"
+  }
+ ]
+}

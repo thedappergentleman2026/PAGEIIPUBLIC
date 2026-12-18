@@ -1,0 +1,72 @@
+{
+ "id": "fading-memory",
+ "name": "Fading Memory",
+ "mood": "Sad",
+ "order": 3,
+ "about": "Pictures melt into each other as petals fall and colour drains away.",
+ "lines": [
+  "Remember this",
+  "because I can't"
+ ],
+ "scenes": [
+  {
+   "seconds": 2.4,
+   "pic": 0,
+   "focus": "full",
+   "move": "pull",
+   "enter": "black",
+   "fx": [
+    "petals"
+   ],
+   "grade": "warm"
+  },
+  {
+   "seconds": 2.4,
+   "pic": 1,
+   "focus": "face",
+   "move": "push",
+   "enter": "fade",
+   "line": 0,
+   "text": "rise",
+   "fx": [
+    "petals",
+    "ghost"
+   ],
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.4,
+   "pic": 2,
+   "focus": "middle",
+   "move": "pan_left",
+   "enter": "fade",
+   "fx": [
+    "petals",
+    "ghost"
+   ],
+   "grade": "drain"
+  },
+  {
+   "seconds": 2.6,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "fade",
+   "line": 1,
+   "text": "fade",
+   "fx": [
+    "petals",
+    "ghost"
+   ],
+   "grade": "mono",
+   "leave": "black"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

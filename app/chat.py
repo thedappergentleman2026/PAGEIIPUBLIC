@@ -4,7 +4,7 @@ plug in through LAYERS below; the earlier layered version is kept in _parked/cha
 import json
 import logging
 import requests
-import logger, kb_layer, voice_layer, captions_layer, workshop
+import logger, kb_layer, voice_layer, captions_layer, post_memory, tease, workshop, ai_settings
 
 log = logging.getLogger("app")
 WORDS_TO_TOKENS = 1.7        # measured: 600 words = 1017 tokens
@@ -20,8 +20,10 @@ DEFAULT_SYSTEM = (
 
 # Each layer is a function (message, config, ctx) -> None or a dict with "text", "sources", "notes", "notices", "how".
 # Its text is attached to the current message as context. Layer 1: Knowledge Base. Layer 2: voice and business
-# (writing requests only). Layer 3: caption rules (caption / post requests only). More layers later.
-LAYERS = [kb_layer.layer, voice_layer.layer, captions_layer.layer]
+# (writing requests only). Layer 3: caption rules (caption / post requests only). Layer 4: your saved posts
+# (caption / post requests only). Layer 5: approved release tease lines (post requests about a release only).
+# More layers later.
+LAYERS = [kb_layer.layer, voice_layer.layer, captions_layer.layer, post_memory.layer, tease.layer]
 
 
 def est_tokens(words):
@@ -45,8 +47,8 @@ def build_turn(config, message, options, history, state=None, conn=None):
     mode = options.get("mode") if options.get("mode") in workshop.WORKSHOPS else None
     system = workshop.system_for(mode, config) if mode else config.get("chat_system_prompt", DEFAULT_SYSTEM)
     think = bool(options.get("think"))
-    n_pred = int(config.get("chat_max_tokens_thinking", 1200)) if think else int(config.get("chat_max_tokens", 600))
-    num_ctx = int(config.get("workshop_num_ctx", 8192)) if mode else int(config.get("chat_num_ctx", 4096))
+    n_pred = ai_settings.get(config, "chat_max_tokens_thinking" if think else "chat_max_tokens")
+    num_ctx = ai_settings.get(config, "workshop_num_ctx" if mode else "chat_num_ctx")
 
     state = state if state is not None else {}
     spoil = bool(options.get("spoilers"))
@@ -96,8 +98,9 @@ def run_chat(job, config, messages):
     try:
         payload = {"model": config["model"], "messages": messages, "stream": True, "think": info["think"],
                    "keep_alive": config.get("chat_keep_alive", "10m"),
-                   "options": {"num_predict": info["n_pred"], "num_ctx": info["num_ctx"],
-                               "temperature": float(info.get("temperature", config.get("chat_temperature", 0.7)))}}
+                   "options": ai_settings.model_options(
+                       config, info["n_pred"], info["num_ctx"],
+                       info["temperature"] if "temperature" in info else ai_settings.get(config, "chat_temperature"))}
         with requests.post(config["ollama_url"] + "/api/chat", json=payload, stream=True, timeout=(15, 900)) as r:
             r.raise_for_status()
             for line in r.iter_lines(chunk_size=1):   # chunk_size=1: show each word as soon as it arrives

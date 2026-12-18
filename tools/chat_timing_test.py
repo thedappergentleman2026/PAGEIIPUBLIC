@@ -1,5 +1,8 @@
 """Measures how fast your model reads and writes TEXT on this laptop, so the Chat is designed around real numbers.
-Ollama must be running. Takes a few minutes. Usage: python chat_timing_test.py"""
+Ollama must be running. Takes a few minutes. Usage (from the Social folder): python tools\\chat_timing_test.py"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))   # the app's code
 import json
 import time
 import requests

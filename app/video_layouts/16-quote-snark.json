@@ -1,0 +1,33 @@
+{
+ "id": "quote-snark",
+ "name": "Scene quote: snarky",
+ "mood": "Quotes and talk",
+ "order": 16,
+ "about": "Quick cuts. A | holds a beat before the sting.",
+ "example": "Set it up here. | Then the sting.\nOne more line.",
+ "script": {
+  "moves": [
+   "push",
+   "pan_right",
+   "pan_left"
+  ],
+  "grade": "colour",
+  "fx": [
+   "dust"
+  ],
+  "step": 0.11,
+  "per_word": 0.34,
+  "accent": "blood",
+  "punch": "gold",
+  "enter": "zoom"
+ },
+ "scenes": [
+  {
+   "seconds": 3.0,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

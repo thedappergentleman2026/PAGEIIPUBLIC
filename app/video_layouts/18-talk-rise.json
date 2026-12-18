@@ -1,0 +1,32 @@
+{
+ "id": "talk-rise",
+ "name": "Characters talking: rise up",
+ "mood": "Quotes and talk",
+ "order": 18,
+ "about": "Named speech boxes with embers and warm light.",
+ "example": "Orrin: His line here.\nCeres: Her answer.\nCeres: Knocked down. | Never done.",
+ "script": {
+  "moves": [
+   "rise",
+   "push"
+  ],
+  "grade": "warm",
+  "fx": [
+   "embers"
+  ],
+  "step": 0.14,
+  "per_word": 0.36,
+  "accent": "gold",
+  "punch": "gold",
+  "enter": "flash"
+ },
+ "scenes": [
+  {
+   "seconds": 3.0,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

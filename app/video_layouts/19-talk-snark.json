@@ -1,0 +1,33 @@
+{
+ "id": "talk-snark",
+ "name": "Characters talking: snarky",
+ "mood": "Quotes and talk",
+ "order": 19,
+ "about": "Back and forth, with a punch zoom on each reply.",
+ "example": "Mira: Her line here.\nSyrus: His answer. | And the sting.\nCeres: The comeback.",
+ "script": {
+  "moves": [
+   "push",
+   "pan_right",
+   "pan_left"
+  ],
+  "grade": "colour",
+  "fx": [
+   "dust"
+  ],
+  "step": 0.11,
+  "per_word": 0.34,
+  "accent": "blood",
+  "punch": "gold",
+  "enter": "zoom"
+ },
+ "scenes": [
+  {
+   "seconds": 3.0,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

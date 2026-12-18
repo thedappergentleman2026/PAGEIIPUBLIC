@@ -76,7 +76,8 @@ def layer(message, config, ctx):
         if p in plats:
             blocks.append(f"[Rules for {show(p)} only]\n" + voice_layer._cut(plats[p], 150))
     rule = ("[Caption rule]\nFollow the caption rules above. Hashtags and calls to action come from their lists; add other "
-            "hashtags only if their rules allow topic hashtags. Do not invent links.")
+            "hashtags only if their rules allow topic hashtags. Do not invent links. An example caption shows the style only: "
+            "never copy its lines.")
     if plats and not named:
         rule += (" They have separate rules for: " + ", ".join(show(p) for p in plats) + ". They did not say which "
                  "platform this is for: ask them which one, in one short question, before writing the caption.")

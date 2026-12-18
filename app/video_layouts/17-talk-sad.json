@@ -1,0 +1,31 @@
+{
+ "id": "talk-sad",
+ "name": "Characters talking: sad",
+ "mood": "Quotes and talk",
+ "order": 17,
+ "about": "Named speech boxes, slow and quiet.",
+ "example": "Mira: Her line here.\nSyrus: His answer.\nCeres: | What she says after a silence.",
+ "script": {
+  "moves": [
+   "pull",
+   "sink"
+  ],
+  "grade": "cold",
+  "fx": [
+   "rain"
+  ],
+  "step": 0.2,
+  "per_word": 0.42,
+  "accent": "white",
+  "enter": "fade"
+ },
+ "scenes": [
+  {
+   "seconds": 3.0,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

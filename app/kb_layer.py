@@ -156,7 +156,35 @@ def layer(message, config, ctx):
     def released(s):
         return spoilers.is_released(s["book"], s["ch"], books, dates, today)
 
+    release_post, rel_ch = False, None
+    if not ctx.get("mode"):
+        import tease                                # lazy: tease imports this module's neighbours
+        release_post = tease.is_release_post(message)
+        if release_post:
+            cm0 = CHAPTER.search(message)
+            if cm0 and cm0.group(1):
+                rel_ch = int(cm0.group(1))
+            notices.append("This is a release post, so notes about that chapter were left out. Use an approved tease line.")
+
+    def too_close(s):
+        """Release posts only tease: no chapter notes, and nothing tagged with the chapter being released or later."""
+        if s["is_chapter"]:
+            return True
+        try:
+            n = float(s["ch"])
+        except (TypeError, ValueError):
+            return False
+        if rel_ch is not None:
+            return n >= rel_ch
+        b = books.get(s["book"])
+        try:
+            return b is not None and n >= float(b["upto"])
+        except (TypeError, ValueError):
+            return False
+
     def visible(s, count=True):
+        if release_post and too_close(s):
+            return False
         if released(s):
             return True
         if spoil_on and s["book"] != spoilers.NEVER:     # '[spoiler]' alone means never shared, even with spoilers on

@@ -1,0 +1,93 @@
+{
+ "id": "break-chains",
+ "name": "Break The Chains",
+ "mood": "Rising",
+ "order": 9,
+ "about": "The screen cracks and shatters as she breaks free.",
+ "lines": [
+  "They said stay put",
+  "Not any more"
+ ],
+ "scenes": [
+  {
+   "seconds": 2.2,
+   "pic": 0,
+   "focus": "full",
+   "move": "push",
+   "enter": "black",
+   "line": 0,
+   "text": "strike",
+   "fx": [
+    "heartbeat"
+   ],
+   "grade": "cold",
+   "at": "bottom"
+  },
+  {
+   "seconds": 0.8,
+   "pic": 0,
+   "focus": "left",
+   "move": "still",
+   "enter": "shake",
+   "fx": [
+    "cracks"
+   ],
+   "grade": "cold"
+  },
+  {
+   "seconds": 0.8,
+   "pic": 0,
+   "focus": "right",
+   "move": "still",
+   "enter": "shake",
+   "fx": [
+    "cracks"
+   ],
+   "grade": "cold"
+  },
+  {
+   "seconds": 0.9,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "shake",
+   "fx": [
+    "cracks",
+    "heartbeat"
+   ],
+   "grade": "redonly"
+  },
+  {
+   "seconds": 1.8,
+   "pic": 1,
+   "focus": "face",
+   "move": "pull",
+   "enter": "flash",
+   "fx": [
+    "embers"
+   ]
+  },
+  {
+   "seconds": 2.4,
+   "pic": 1,
+   "focus": "full",
+   "move": "rise",
+   "enter": "zoom",
+   "line": 1,
+   "text": "slam",
+   "fx": [
+    "embers",
+    "rays"
+   ],
+   "colour": "gold",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "flash"
+  }
+ ]
+}

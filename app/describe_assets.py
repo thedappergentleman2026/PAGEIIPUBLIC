@@ -12,7 +12,7 @@ import requests
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None  # your own large images are trusted; stops the 'decompression bomb' warning
-import db, logger
+import ai_settings, db, logger
 
 PROMPT = (
     "Describe this image in detail for a library of book-marketing assets. "
@@ -47,7 +47,9 @@ def prepare_image(path, max_side):
 def ask_model(config, prompt, b64, keep_alive="10m"):
     r = requests.post(config["ollama_url"] + "/api/chat", json={
         "model": config["model"], "stream": False, "think": False, "keep_alive": keep_alive,
-        "options": {"num_predict": config.get("describe_max_tokens", 300)},
+        "options": ai_settings.model_options(config, ai_settings.get(config, "describe_max_tokens"),
+                                             ai_settings.get(config, "describe_num_ctx"),
+                                             ai_settings.get(config, "describe_temperature")),
         "messages": [{"role": "user", "content": prompt, "images": [b64]}],
     }, timeout=1800)
     r.raise_for_status()
@@ -55,7 +57,7 @@ def ask_model(config, prompt, b64, keep_alive="10m"):
 
 
 def unload_model(config):
-    """Frees the model's memory so ComfyUI (or anything else) can use it."""
+    """Frees the model's memory so something else can use it."""
     try:
         requests.post(config["ollama_url"] + "/api/chat",
                       json={"model": config["model"], "messages": [], "keep_alive": 0}, timeout=60)

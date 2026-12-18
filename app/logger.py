@@ -1,7 +1,9 @@
 """Logging for the whole app. Everything lands in user/logs:
   logs/errors.txt    only things that went wrong (kept between runs; older entries rotate to errors.txt.1)
   logs/app.log       every request the window makes (rewritten at each launch)
-  logs/hang_log.txt  what every part of the program is doing, every 10 s (rewritten at each launch)
+  logs/hang_log.txt  where every part of the program was if it crashes (rewritten at each launch). The every-10-s
+                     snapshot is off (16 Dec: taking it while the window was busy crashed the app); to look for a
+                     hang, start the app with SOCIAL_APP_HANG_LOG=1:  $env:SOCIAL_APP_HANG_LOG=1; python app\\main.py
 """
 import faulthandler
 import os
@@ -42,8 +44,9 @@ def setup(program, calls_log=False, hang_dump=False):
     if hang_dump:
         f = open(LOG_DIR / "hang_log.txt", "w")
         _keep.append(f)
-        faulthandler.enable(file=f)
-        faulthandler.dump_traceback_later(10, repeat=True, file=f)
+        faulthandler.enable(file=f)                       # only writes if the program crashes
+        if os.environ.get("SOCIAL_APP_HANG_LOG") == "1":
+            faulthandler.dump_traceback_later(10, repeat=True, file=f)
 
     # Crashes that nothing else catches are written to errors.txt too (and still shown on screen)
     old_hook = sys.excepthook

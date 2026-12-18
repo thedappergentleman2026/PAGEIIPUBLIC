@@ -1,0 +1,85 @@
+{
+ "id": "quiet-grief",
+ "name": "Quiet Grief",
+ "mood": "Sad",
+ "order": 1,
+ "about": "Black and white in the rain; colour is gone until the end.",
+ "lines": [
+  "What was lost",
+  "What it felt like",
+  "The one thing left"
+ ],
+ "scenes": [
+  {
+   "seconds": 1.0,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "fx": [
+    "rain"
+   ]
+  },
+  {
+   "seconds": 2.6,
+   "pic": 0,
+   "focus": "full",
+   "move": "pull",
+   "enter": "black",
+   "line": 0,
+   "text": "fade",
+   "fx": [
+    "rain"
+   ],
+   "grade": "mono",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.4,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "fade",
+   "fx": [
+    "rain",
+    "bars"
+   ],
+   "grade": "mono"
+  },
+  {
+   "seconds": 2.8,
+   "pic": 1,
+   "focus": "middle",
+   "move": "sink",
+   "enter": "fade",
+   "line": 1,
+   "text": "fade",
+   "fx": [
+    "rain",
+    "bars"
+   ],
+   "grade": "cold",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "fade",
+   "line": 2,
+   "text": "fade",
+   "fx": [
+    "rain"
+   ],
+   "leave": "black"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

@@ -10,10 +10,12 @@ and saving the post as a file.
 import json
 import re
 from datetime import datetime
+import ai_settings
 import chat
 import db
 import kb_layer
 import search
+import tease
 
 PLATFORMS = ["Facebook", "Instagram", "TikTok", "YouTube"]
 IDEA_WORDS = 300
@@ -50,6 +52,18 @@ def image_candidates(conn, idea, limit=CANDIDATES):
              "description": _cut(r["description"], 45)} for r in rows]
 
 
+def tease_turn(config, conn, book, ch, note=""):
+    """(messages, info) for suggesting release tease lines from a chapter's notes (see tease.py)."""
+    messages = tease.messages(config, conn, book, ch, note)
+    chat.log_prompt(messages)
+    n_pred = 300
+    num_ctx = max(ai_settings.get(config, "workshop_num_ctx"), chat._tokens(messages) + n_pred + 200)
+    info = {"tokens": chat._tokens(messages), "think": False, "n_pred": n_pred, "num_ctx": num_ctx,
+            "temperature": 0.6, "notes": [], "notices": [], "sources": [], "how": "suggesting tease lines", "mode": None,
+            "read_seconds": int(chat._tokens(messages) / float(config.get("read_tokens_per_sec", 20)))}
+    return messages, info
+
+
 PICK_SYSTEM = (
     "You choose images for a social media post from an author's image library. Use ONLY images from the list. "
     "Reply with JSON only, no other text, in this form: "
@@ -62,8 +76,8 @@ def pick_turn(config, idea, candidates, max_images=1):
             f"\n\nChoose the {max_images} image(s) that suit this post best, best first.")
     messages = [{"role": "system", "content": PICK_SYSTEM}, {"role": "user", "content": user}]
     chat.log_prompt(messages)
-    info = {"tokens": chat._tokens(messages), "think": False, "n_pred": int(config.get("pick_max_tokens", 400)),
-            "num_ctx": int(config.get("chat_num_ctx", 4096)), "temperature": 0.2, "notes": [], "notices": [],
+    info = {"tokens": chat._tokens(messages), "think": False, "n_pred": ai_settings.get(config, "pick_max_tokens"),
+            "num_ctx": ai_settings.get(config, "pick_num_ctx"), "temperature": ai_settings.get(config, "pick_temperature"), "notes": [], "notices": [],
             "sources": [], "how": "choosing images", "mode": None,
             "read_seconds": int(chat._tokens(messages) / float(config.get("read_tokens_per_sec", 20)))}
     return messages, info
@@ -101,7 +115,8 @@ def _safe_name(s):
 
 
 def save_post(config, post):
-    """post: {title, idea, captions: {platform: text}, image: {rel_path, why} or None}. Returns the saved file's path
+    """post: {title, idea, captions: {platform: text}, drafts: {platform: the AI's first version}, image: {rel_path, why}
+    or None}. Returns the saved file's path
     relative to the workspace. The image is kept only if it is inside the workspace and exists. One image per post."""
     ws = db.workspace_path(config).resolve()
     idea = (post.get("idea") or "").strip()
@@ -131,4 +146,7 @@ def save_post(config, post):
     lines += ["## Image", (image["rel_path"] + (f" ({image['why']})" if image["why"] else "")) if image else "(none)", ""]
     f = folder / "post.md"
     f.write_text("\n".join(lines), encoding="utf-8")
+    drafts = {p: t.strip() for p, t in (post.get("drafts") or {}).items() if p in captions and (t or "").strip()}
+    if drafts:                          # kept so later captions can follow your edits (see post_memory.py)
+        (folder / "ai_drafts.json").write_text(json.dumps(drafts, ensure_ascii=False, indent=1), encoding="utf-8")
     return f.relative_to(ws).as_posix()

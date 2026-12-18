@@ -19,6 +19,9 @@ name: Caption rules
 ### Ending order
 <!-- e.g. question, then call to action, then hashtags -->
 
+### Never in a caption
+<!-- Short phrases you would never write, one per line. The app warns when a caption uses one. -->
+
 ## Facebook
 
 ## Instagram
@@ -36,3 +39,6 @@ name: Caption rules
 
 ### Topic hashtags allowed
 <!-- yes or no: may the AI add hashtags made up from the post's topic? -->
+
+## Example caption
+<!-- A caption you wrote yourself, word for word. It shows the style only. -->

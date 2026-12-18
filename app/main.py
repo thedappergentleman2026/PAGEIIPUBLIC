@@ -15,6 +15,7 @@ conn.close()
 log.info("scan finished")
 
 api = Api(config)
+api.describe_new_pictures()          # describes new pictures in the background (16 Dec)
 # size the window to fit the screen (about 85%), so it never ends up bigger than the display
 width, height = 1250, 800
 try:

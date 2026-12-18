@@ -34,6 +34,9 @@
   .tab .ic { font-size: 17px; }
   .tab.active { background: var(--crimson); border-color: var(--gold); color: #fff; }
   #sidefoot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 14px; }
+  #describe-status { font-size: 13px; color: var(--mute); padding: 2px 8px 0; line-height: 1.35; }
+  #describe-status.err { color: var(--gold); }
+  .vl-post { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line, #444); border-radius: 8px; }
   #stats { font-size: 13px; color: var(--mute); white-space: pre-line; padding: 4px 8px 0; line-height: 1.35; }
   /* page frame */
   main { flex: 1; overflow: hidden; min-width: 0; min-height: 0; }
@@ -117,6 +120,14 @@
   #copts label { cursor: pointer; }
   #cinput { display: flex; gap: 8px; padding: 8px 18px 14px; align-items: stretch; }
   #cinput textarea { flex: 1; min-width: 0; resize: none; font-family: inherit; font-size: 17px; }
+  .setbox { max-width: 760px; padding: 4px 18px; }
+  .setbox select { min-width: 360px; }
+  .setbox h4 { margin: 18px 0 2px; }
+  .setjob .muted { margin: 0 0 6px; }
+  .setfields { display: flex; gap: 14px; flex-wrap: wrap; }
+  .setfields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .setfields input { width: 150px; }
+  .setbox select.small { min-width: 0; width: 150px; }
   #lg-grid { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 24px; }
   #lg-grid h3 { margin: 14px 0 8px; }
   .lgrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
@@ -128,8 +139,52 @@
   .lgcard .row { display: flex; gap: 6px; margin-top: auto; }
   .lgchips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
   .lgchips button[aria-pressed="true"], .lgstar[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+  #dz-layers .dzl { cursor: grab; }
+  #dz-layers .dzl.over { border-top: 2px solid var(--gold); }
   .swatches { display: flex; gap: 6px; margin: 6px 0; }
   .swatches .sw { width: 28px; height: 28px; border-radius: 4px; border: 1px solid rgba(128,128,128,.5); }
+  /* video layouts */
+  #vl-body { flex: 1; min-height: 0; display: flex; }
+  #vl-left { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 18px 24px; display: flex; flex-direction: column; gap: 8px; }
+  #vl-right { width: 340px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  #vl-right video { width: 100%; max-height: 62vh; background: #000; }
+  #vl-right [hidden], #vl-left [hidden] { display: none; }
+  #vl-editor { border: 1px solid var(--gold); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .vl-scene { border: 1px solid var(--line); padding: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .vl-scene select, .vl-scene input { flex: none; width: 130px; }
+  .vl-scene .vl-fx input { width: auto; }
+  .vl-fx { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; font-size: 14px; }
+  #vl-left .vl-fx label { flex-direction: row; align-items: center; gap: 4px; font-size: 14px; }
+  #vl-tl { border: 1px solid var(--gold); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  #vl-tl .tl-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #vl-tl .tl-bar input.txt { width: 170px; }
+  .tl-scroll { overflow-x: auto; padding-bottom: 6px; }
+  .tl-inner { position: relative; }
+  .tl-row { position: relative; height: 46px; border-top: 1px solid var(--line); }
+  .tl-row.ruler { height: 24px; border-top: 0; }
+  .tl-label { position: sticky; left: 0; z-index: 3; width: 70px; height: 100%; background: var(--panel); font-size: 13px; color: var(--mute); display: flex; align-items: center; padding-left: 4px; }
+  .tl-tick { position: absolute; top: 12px; bottom: 0; width: 1px; background: var(--edge); font-size: 11px; color: var(--mute); }
+  .tl-tick span { position: absolute; top: -13px; left: 2px; }
+  .tl-clip { position: absolute; top: 3px; height: 40px; border: 1px solid var(--gold); background: #2c141c; border-radius: 4px; overflow: hidden; font-size: 12px; padding: 3px 10px 0 6px; cursor: grab; white-space: nowrap; user-select: none; touch-action: none; }
+  .tl-clip.words { background: #14303a; border-color: #6fb3c8; cursor: pointer; }
+  .tl-clip.sel { outline: 2px solid #fff; z-index: 2; }
+  .tl-clip.drag { opacity: .75; z-index: 5; }
+  .tl-h { position: absolute; right: 0; top: 0; bottom: 0; width: 9px; cursor: ew-resize; background: var(--gold); opacity: .7; }
+  .tl-beats { position: absolute; left: 0; right: 0; top: 24px; bottom: 0; pointer-events: none; z-index: 1; }
+  .tl-beats i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(200,164,92,.4); }
+  #tl-wave { position: absolute; top: 3px; left: 70px; height: 40px; background: rgba(255,255,255,.05); }
+  .vl-sec { font-family: var(--head); color: var(--gold); margin-top: 8px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  #vl-left label { display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
+  #vl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; flex: none; }
+  .vl-card { flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+  .vl-card small { color: var(--mute); font-size: 13px; }
+  .vl-card[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--raise); }
+  .vl-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #vl-chosen { display: flex; gap: 10px; flex-wrap: wrap; }
+  .vl-pic { border: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 13px; max-width: 200px; }
+  .vl-face { position: relative; line-height: 0; cursor: crosshair; }
+  .vl-face img { max-width: 180px; max-height: 220px; }
+  .vl-face b { position: absolute; width: 14px; height: 14px; margin: -7px; border: 2px solid var(--gold); border-radius: 50%; box-shadow: 0 0 0 1px #000; }
   /* workshops */
   .view.active#view-workshops { flex-direction: row; }
   #wslist { width: 240px; flex: none; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; }
@@ -148,7 +203,7 @@
   @media (max-width: 1250px) { #side { width: 200px; } #wslist { width: 200px; } #wsfile { width: 240px; } }
   @media (max-width: 1100px) { #wsfile:not(.open) { display: none !important; } #wsfiletoggle { display: inline-flex; } }
   /* search, books, drafts */
-  #booksview, #draftsview { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 24px; }
+  #booksview, #draftsview, #settingsview { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 24px; }
   .bookcard, .draft { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; margin-bottom: 12px; }
   .bookcard b, .draft b { font-size: 17px; }
   .bookcard .row { align-items: center; margin-top: 6px; }
@@ -223,6 +278,8 @@
 <symbol id="i-file-earmark-text" viewBox="0 0 16 16"><path d="M5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1zM5 9.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0 2a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5"/> <path d="M9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.5zm0 1v2A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z"/></symbol>
 <symbol id="i-file-earmark" viewBox="0 0 16 16"><path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z"/></symbol>
 <symbol id="i-brush" viewBox="0 0 16 16"><path d="M15.825.12a.5.5 0 0 1 .132.584c-1.53 3.43-4.743 8.17-7.095 10.64a6.1 6.1 0 0 1-2.373 1.534c-.018.227-.06.538-.16.868-.201.659-.667 1.479-1.708 1.74a8.1 8.1 0 0 1-3.078.132 4 4 0 0 1-.562-.135 1.4 1.4 0 0 1-.466-.247.7.7 0 0 1-.204-.288.62.62 0 0 1 .004-.443c.095-.245.316-.38.461-.452.394-.197.625-.453.867-.826.095-.144.184-.297.287-.472l.117-.198c.151-.255.326-.54.546-.848.528-.739 1.201-.925 1.746-.896q.19.012.348.048c.062-.172.142-.38.238-.608.261-.619.658-1.419 1.187-2.069 2.176-2.67 6.18-6.206 9.117-8.104a.5.5 0 0 1 .596.04"/></symbol>
+<symbol id="i-gear" viewBox="0 0 16 16"><path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872zM8 10.93a2.929 2.929 0 1 1 0-5.86 2.929 2.929 0 0 1 0 5.858z"/></symbol>
+<symbol id="i-film" viewBox="0 0 16 16"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></symbol>
 <symbol id="i-grid" viewBox="0 0 16 16"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5z"/></symbol>
 <symbol id="i-fonts" viewBox="0 0 16 16"><path d="M12.258 3h-8.51l-.083 2.46h.479c.26-1.544.758-1.783 2.693-1.845l.424-.013v7.827c0 .663-.144.82-1.3.923v.52h4.082v-.52c-1.162-.103-1.306-.26-1.306-.923V3.602l.431.013c1.934.062 2.434.301 2.693 1.846h.479z"/></symbol>
 </svg>
@@ -231,7 +288,7 @@
   <div class="group">Make</div>
   <button type="button" class="tab" id="tab-chat" data-testid="tab-chat" onclick="showTab('chat')"><svg class="ic" aria-hidden="true"><use href="#i-chat-dots"/></svg>Chat</button>
   <button type="button" class="tab" id="tab-layouts" data-testid="tab-layouts" onclick="showTab('layouts')"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Layouts</button>
-  <button type="button" class="tab" id="open-designer" data-testid="open-designer" onclick="designerAlone()"><svg class="ic" aria-hidden="true"><use href="#i-brush"/></svg>Designer</button>
+  <button type="button" class="tab" id="open-designer" data-testid="open-designer" onclick="designerPicture()"><svg class="ic" aria-hidden="true"><use href="#i-brush"/></svg>Designer</button>
   <div class="group">Your material</div>
   <button type="button" class="tab active" id="tab-library" data-testid="tab-library" onclick="showTab('library')"><svg class="ic" aria-hidden="true"><use href="#i-images"/></svg>Library</button>
   <button type="button" class="tab" id="tab-review" data-testid="tab-review" onclick="showTab('review')"><svg class="ic" aria-hidden="true"><use href="#i-check2-square"/></svg>Review descriptions</button>
@@ -240,10 +297,12 @@
   <button type="button" class="tab" id="tab-drafts" data-testid="tab-drafts" onclick="showTab('drafts')"><svg class="ic" aria-hidden="true"><use href="#i-pencil-square"/></svg>Drafts to check</button>
   <div class="group">Set up</div>
   <button type="button" class="tab" id="tab-workshops" data-testid="tab-workshops" onclick="showTab('workshops')"><svg class="ic" aria-hidden="true"><use href="#i-tools"/></svg>Workshops</button>
+  <button type="button" class="tab" id="tab-settings" data-testid="tab-settings" onclick="showTab('settings')"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
   <div id="sidefoot">
     <button type="button" onclick="doRescan()"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg>Rescan</button>
     <button type="button" onclick="unloadModel()" title="Frees the memory the writing model is using"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg>Unload model</button>
     <div id="stats"></div>
+    <div id="describe-status" data-testid="describe-status" aria-live="polite"></div>
   </div>
 </nav>
 <main>
@@ -286,6 +345,15 @@
       <div class="pphead"><h3>Post draft</h3><button type="button" onclick="closePost()">Close</button></div>
       <label>Title <input id="pp-title" class="txt" placeholder="Optional: made from the idea if empty"></label>
       <label>Idea <textarea id="pp-idea" rows="5"></textarea></label>
+      <details id="pp-tease" ontoggle="if (this.open) teaseLoad()"><summary class="ppsec" style="cursor:pointer">Release tease (optional)</summary>
+        <div class="muted">For a post about a chapter that is not out yet. The AI reads that chapter's notes and suggests lines that hint at the challenge without saying what happens. Only lines you approve are used in posts. Check each one gives nothing away.</div>
+        <label>Chapter <select id="tz-ch" data-testid="tz-ch" onchange="teaseDraw()"></select></label>
+        <label>What happens (optional) <textarea id="tz-note" rows="3" data-testid="tz-note" placeholder="Only if the Knowledge Base has no notes for this chapter, or you want to add something"></textarea></label>
+        <div><button type="button" data-testid="tz-suggest" onclick="teaseSuggest()">Suggest tease lines</button></div>
+        <div id="tz-status" class="muted" aria-live="polite"></div>
+        <div id="tz-lines"></div>
+        <div id="tz-approved"></div>
+      </details>
       <div class="ppsec">Captions</div>
       <div id="pp-plats"></div>
       <div id="pp-caps"></div>
@@ -296,14 +364,18 @@
       <div id="pp-status" class="muted" aria-live="polite"></div>
       <div id="pp-chosen"></div>
       <details id="pp-more"><summary class="muted" style="cursor:pointer">Other matches</summary><div id="pp-cands"></div></details>
-      <div class="ppsec">New element (ComfyUI)</div>
-      <div class="muted">One new decor piece for this post. Never characters or backgrounds. Qwen is unloaded first; saved to Output/Generated.</div>
-      <div><button type="button" onclick="writeElementPrompt()">Write element prompt</button></div>
-      <label>Element prompt <textarea id="pp-elprompt" rows="3" placeholder="Press Write element prompt, or type your own"></textarea></label>
-      <div><button type="button" onclick="makeElement()">Make element</button></div>
-      <div id="pp-elstatus" class="muted" aria-live="polite"></div>
-      <div id="pp-elresult"></div>
       <button type="button" class="primary" onclick="savePost()">Save post</button>
+      <details id="pp-pub" data-testid="pp-pub" ontoggle="if (this.open) pubDraw()"><summary class="ppsec" style="cursor:pointer">Publish</summary>
+        <div class="muted">Facebook, Instagram and TikTok go through Buffer (key in Settings). Sending also saves the post.</div>
+        <div id="pub-rows" data-testid="pub-rows"></div>
+        <div class="dzrow"><label>When <select id="pub-when" data-testid="pub-when" onchange="pubWhen()">
+          <option value="draft">Save as a Buffer draft</option><option value="schedule">Schedule</option><option value="now">Post now</option></select></label>
+          <input id="pub-at" type="datetime-local" data-testid="pub-at" style="display:none" aria-label="Date and time to post (your time)"></div>
+        <button type="button" class="primary" data-testid="pub-send" onclick="pubSend()">Send to Buffer</button>
+        <div id="pub-status" class="muted" aria-live="polite" data-testid="pub-status"></div>
+        <div id="pub-results" data-testid="pub-results"></div>
+        <div id="pub-yt" data-testid="pub-yt"></div>
+      </details>
     </aside>
     </div>
   </div>
@@ -314,10 +386,14 @@
       <button type="button" class="wsitem" id="ws-business" data-testid="workshop-business" onclick="startWorkshop('business')"><svg class="ic" aria-hidden="true"><use href="#i-house-door"/></svg><span>Business workshop<small>Books, links, platforms, goals</small></span></button>
       <button type="button" class="wsitem" id="ws-captions" data-testid="workshop-captions" onclick="startWorkshop('captions')"><svg class="ic" aria-hidden="true"><use href="#i-card-text"/></svg><span>Caption workshop<small>Caption rules, calls to action, hashtags</small></span></button>
       <button type="button" class="wsitem" id="ws-look" data-testid="workshop-look" onclick="startWorkshop('look')"><svg class="ic" aria-hidden="true"><use href="#i-fonts"/></svg><span>Brand look workshop<small>Colours and fonts for your post pictures</small></span></button>
+      <button type="button" class="wsitem" id="ws-marketing" data-testid="workshop-marketing" onclick="startWorkshop('marketing')"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><span>Marketing workshop<small>Where posts send readers, content pillars, a test plan</small></span></button>
+      <button type="button" class="wsitem" id="ws-persona" data-testid="workshop-persona" onclick="startWorkshop('persona')"><svg class="ic" aria-hidden="true"><use href="#i-journal-bookmark"/></svg><span>Reader workshop<small>Who your readers really are, from what you have seen</small></span></button>
+      <button type="button" class="wsitem" id="ws-icp" data-testid="workshop-icp" onclick="startWorkshop('icp')"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Audience workshop<small>Who to aim at first, and what to test</small></span></button>
     </div>
     <div id="wsstage">
       <div id="wsintro"><div class="arch" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-tools"/></svg></div>
-        <p>Pick a workshop. The AI asks you one question at a time, then writes up your answers as a draft for you to check.</p></div>
+        <p>Pick a workshop. The AI asks you one question at a time, then writes up your answers as a draft for you to check.</p>
+        <p class="muted">Suggested order, because each one builds on the last: Business, Reader, Voice, Marketing, Audience, Captions, Brand look. Approve each draft in Drafts to check before the next, or the next one cannot use it.</p></div>
     </div>
     <aside id="wsfile" aria-label="Workshop file"></aside>
   </div>
@@ -334,12 +410,92 @@
     <div class="toolbar"><span class="muted">Which chapters are out. Anything later is held back from the AI (never used in posts or captions; in chat only when you tick Include spoilers). Today: <span id="today"></span></span></div>
     <div id="booksview"></div>
   </div>
+  <div class="view" id="view-settings">
+    <div class="pagehead"><h2>Settings</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div id="settingsview" data-testid="settingsview">
+    <div class="setbox">
+      <h3>AI model</h3>
+      <p class="muted">The models Ollama has on this computer. The app uses one model for everything (chat, captions, picture
+        descriptions and designs), so pick one that can read pictures. To add a model: in PowerShell, <code>ollama pull &lt;name&gt;</code>, then Refresh.</p>
+      <div class="row"><select id="set-model" data-testid="set-model" aria-label="AI model"></select>
+        <button type="button" class="primary" data-testid="set-model-use" onclick="setModel()">Use this model</button>
+        <button type="button" data-testid="set-model-refresh" onclick="loadSettings()">Refresh</button></div>
+      <p id="set-model-status" data-testid="set-model-status" aria-live="polite"></p>
+    </div>
+    <div class="setbox" id="set-ai">
+      <h3>AI settings</h3>
+      <p class="muted"><b>Temperature</b>: higher = wilder, more varied wording; lower = plainer and closer to your notes.
+        <b>Reply length</b>: the longest a reply can be, in tokens (about 3 words for every 4 tokens). A reply that hits it stops mid-sentence.
+        <b>Memory</b>: how much the model can see at once, in tokens. More uses more of the computer's memory and can be slower.</p>
+      <div class="setjob">
+        <h4>CPU cores</h4>
+        <p class="muted">Fewer = cooler, quieter and easier on the battery, but slower. This computer has <span id="set-cores-n"></span>.</p>
+        <div class="setfields"><label>Cores to use<select id="set-cores" class="small" data-testid="set-cores" aria-label="CPU cores to use"></select></label></div>
+      </div>
+      <div id="set-jobs" data-testid="set-jobs"></div>
+      <div class="row"><button type="button" class="primary" data-testid="set-ai-save" onclick="saveAiSettings()">Save settings</button>
+        <button type="button" data-testid="set-ai-undo" onclick="loadAiSettings()">Undo changes</button></div>
+      <p id="set-ai-status" data-testid="set-ai-status" aria-live="polite"></p>
+    </div>
+    <div class="setbox" data-testid="set-buffer">
+      <h3>Buffer (posting)</h3>
+      <p class="muted">The app sends posts to your Facebook Page, Instagram and TikTok through your free Buffer account. In Buffer: connect
+        the three accounts, then make a key at publish.buffer.com/settings/api and paste it here. The key is kept only on this computer
+        (user\config.json): never in GitHub or the app's logs. Don't paste it in chats or emails.</p>
+      <div class="row"><input id="set-buffer-key" type="password" class="txt" autocomplete="off" spellcheck="false" data-testid="set-buffer-key" aria-label="Buffer API key" placeholder="Paste your Buffer key">
+        <button type="button" class="primary" data-testid="set-buffer-save" onclick="saveBufferKey()">Save key</button>
+        <button type="button" data-testid="set-buffer-check" onclick="checkBuffer()">Check connection</button></div>
+      <p id="set-buffer-status" data-testid="set-buffer-status" aria-live="polite"></p>
+    </div>
+    </div>
+  </div>
   <div class="view" id="view-layouts">
     <div class="pagehead"><h2>Layouts</h2></div><div class="rule" aria-hidden="true"><i></i></div>
     <div class="toolbar"><span id="lg-groups" class="lgchips" role="group" aria-label="Show"></span>
-      <span class="lgchips" role="group" aria-label="Size"><button type="button" id="lg-s45" data-testid="lg-size-45" aria-pressed="true" onclick="lgSize('4:5')">4:5 feed</button><button type="button" id="lg-s916" data-testid="lg-size-916" aria-pressed="false" onclick="lgSize('9:16')">9:16 tall</button></span></div>
+</div>
     <div class="toolbar"><span id="lg-note" class="muted" data-testid="lg-note"></span></div>
     <div id="lg-grid" data-testid="lg-grid"></div>
+  </div>
+  <div class="view" id="view-video">
+    <div class="pagehead"><h2>Designer</h2>
+      <span class="seg" role="group" aria-label="Designer tabs"><button type="button" data-testid="vl-to-picture" onclick="designerPicture()">Picture</button><button type="button" class="on" aria-current="page">Video</button></span></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div id="vl-post" class="vl-post" data-testid="vl-post" hidden></div>
+    <div id="vl-body">
+      <div id="vl-left">
+        <div class="vl-sec">1. Pick a style</div>
+        <span id="vl-moods" class="lgchips" role="group" aria-label="Mood"></span>
+        <div id="vl-cards" data-testid="vl-cards"></div>
+        <div class="vl-row"><button type="button" data-testid="vl-edit" onclick="vlEditStyle()">Edit this style</button><button type="button" id="vl-delete" onclick="vlDelete()" hidden>Delete my style</button></div>
+        <div id="vl-editor" hidden></div>
+        <div id="vl-tl" data-testid="vl-tl" hidden></div>
+        <div class="vl-sec">2. Pictures</div>
+        <div class="muted">Add them in the order you want them used. Click the face on each one so close-ups land on it.</div>
+        <div class="vl-row"><select id="vl-kind" onchange="vlKind()"><option value="character">Characters</option><option value="background">Backgrounds</option><option value="cover">Book covers</option><option value="crest">Coats of arms</option><option value="element">Elements</option></select>
+          <select id="vl-add" data-testid="vl-add" onchange="vlAdd(this.value)"></select></div>
+        <div id="vl-chosen"></div>
+        <label>Book cover for the ending<select id="vl-cover"></select></label>
+        <label>Background behind cut-out art<select id="vl-back"></select></label>
+        <div class="vl-sec">3. Words</div>
+        <div id="vl-lines"></div>
+        <label>Call to action on the last picture<input class="txt" id="vl-cta" maxlength="60"></label>
+        <div class="vl-sec">4. Sound (optional)</div>
+        <div class="vl-row"><button type="button" onclick="vlFile('audio')">Choose music or sound</button><span id="vl-audio" class="muted">None</span><button type="button" onclick="vlClear('audio')">Clear</button></div>
+        <audio id="vl-player" controls hidden></audio>
+        <div class="vl-row"><label>Start at (seconds)<input class="txt" type="number" id="vl-start" min="0" step="0.5" value="0" onchange="vlWave()"></label>
+          <button type="button" onclick="vlStartHere()">Use where the player is</button>
+          <label>Video length (seconds)<input class="txt" type="number" id="vl-length" min="0" max="90" step="1" placeholder="auto" onchange="vlWave()"></label></div>
+        <label>Match the beat<select id="vl-beat" data-testid="vl-beat"><option value="2" selected>Change picture every 2 beats</option><option value="1">Every beat (fast)</option><option value="4">Every 4 beats (slow)</option><option value="0">Don't match the beat</option><option value="-1">Use my timeline as arranged</option></select></label>
+        <div class="muted">Choose your finished song and the app finds the beat and places the cuts. Pick "Use my timeline as arranged" to keep your own cuts.</div>
+      </div>
+      <div id="vl-right">
+        <div class="vl-row"><button type="button" data-testid="vl-preview" onclick="vlMake(true)">Quick preview</button>
+          <button type="button" class="primary" data-testid="vl-make" onclick="vlMake(false)">Make video</button>
+          <button type="button" id="vl-stop" onclick="vlStop()" hidden>Stop</button></div>
+        <div id="vl-status" class="muted" aria-live="polite" data-testid="vl-status"></div>
+        <video id="vl-video" controls loop hidden></video>
+        <button type="button" id="vl-open" hidden onclick="safe(() => api().open_in_explorer(vl.folder))">Open the folder</button>
+      </div>
+    </div>
   </div>
   <div class="view" id="view-drafts">
     <div class="pagehead"><h2>Drafts to check</h2></div><div class="rule" aria-hidden="true"><i></i></div>
@@ -389,9 +545,9 @@
 <div id="designer" role="dialog" aria-label="Post picture designer" data-testid="designer">
   <div id="dz-top">
     <h2 id="dz-title">Post picture</h2>
+    <span class="seg" id="dz-tabs" role="group" aria-label="Designer tabs"><button type="button" class="on" aria-current="page">Picture (4:5)</button><button type="button" data-testid="dz-to-video" onclick="dzToVideo()">Video</button></span>
     <input id="dz-name" data-testid="dz-name" aria-label="Picture name" placeholder="Name (for the saved folder)" style="display:none; width: 200px">
     <select id="dz-layout" aria-label="Layout" onchange="dzSwitchLayout(this.value)"></select>
-    <span class="seg" role="group" aria-label="Size"><button type="button" id="dz-s45" class="on" onclick="dzSize('4:5')">4:5 feed</button><button type="button" id="dz-s916" onclick="dzSize('9:16')">9:16 tall</button></span>
     <button type="button" onclick="dzUndo()" title="Undo (Ctrl+Z)">Undo</button>
     <button type="button" id="dz-aibtn" onclick="dzAi()">Let the AI choose again</button>
     <span style="flex:1"></span>
@@ -411,20 +567,7 @@
         <div class="muted">Pictures become empty slots; the AI fills them next time. Each size is saved as it is now.</div>
         <div class="dzrow"><button type="button" class="primary" onclick="dzSaveLayout()">Save layout</button><button type="button" onclick="dzHideSaveLayout()">Cancel</button></div>
       </div>
-      <div class="ppsec">Video (9:16)</div>
-      <div class="muted">Characters always stay still. The scene around them moves in a 10-second loop.</div>
-      <label>Background <select id="dz-vbg" onchange="dzMotion('background',this.value)"><option value="zoom">Slow zoom</option><option value="pan">Slow drift</option><option value="none">Still</option></select></label>
-      <label>Effect 1 <select id="dz-vpart" onchange="dzEffect(1,this.value)"></select></label>
-      <div class="dzrow"><label class="inline"><input type="checkbox" id="dz-vown1" onchange="dzColour(1)"> Own colour</label><input type="color" id="dz-vcol1" onchange="dzColour(1,true)" aria-label="Effect 1 colour"></div>
-      <label>Effect 2 <select id="dz-vpart2" onchange="dzEffect(2,this.value)"></select></label>
-      <div class="dzrow"><label class="inline"><input type="checkbox" id="dz-vown2" onchange="dzColour(2)"> Own colour</label><input type="color" id="dz-vcol2" onchange="dzColour(2,true)" aria-label="Effect 2 colour"></div>
-      <label class="inline"><input type="checkbox" id="dz-vflick" onchange="dzMotion('flicker',this.checked)"> Flickering light</label>
-      <label class="inline"><input type="checkbox" id="dz-vheart" onchange="dzMotion('heartbeat',this.checked)"> Heartbeat (edges darken in a heartbeat rhythm)</label>
-      <label class="inline"><input type="checkbox" id="dz-vred" onchange="dzMotion('red_glow',this.checked)"> Red glow pulse</label>
-      <div class="muted">Text effects: select a text box and use its In videos settings.</div>
-      <label>Length <select id="dz-vlen" onchange="dzMotion('seconds',Number(this.value))"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60" selected>60 seconds</option></select></label>
-      <div class="dzrow"><button type="button" onclick="dzVideo()" data-testid="make-video">Make video</button><button type="button" onclick="dzStopVideo()">Stop</button></div>
-      <div id="dz-vstatus" class="muted" aria-live="polite"></div>
+      <div class="dzrow"><button type="button" data-testid="dz-background" onclick="dzChangeBackground()">Change background</button></div>
       <div class="ppsec">Layers <span class="muted">(top = front)</span></div>
       <div id="dz-layers"></div>
       <div class="dzrow"><button type="button" onclick="dzAddText()">Add text</button>
@@ -450,17 +593,41 @@ window.onerror = (m, src, line) => reportError(`${m} (line ${line})`);
 window.addEventListener("unhandledrejection", ev => reportError("Unhandled: " + ev.reason));
 async function safe(fn) { try { return await fn(); } catch (e) { toast("Error: " + e + " (see logs/errors.txt)"); console.error(e); reportError(e); } }
 
-window.addEventListener("pywebviewready", async () => { await loadStats(); await loadDir(""); await loadCats(); });
+window.addEventListener("pywebviewready", async () => { await loadStats(); await loadDir(""); await loadCats(); pollDescribe(); });
+
+/* New pictures are described in the background (16 Dec): show how far it is, and refresh the counts when it ends. */
+let describeWasRunning = false;
+async function pollDescribe() {
+  let s = null;
+  try { s = await api().describe_status(); } catch (e) {}
+  if (s) {
+    const box = document.getElementById("describe-status");
+    box.classList.toggle("err", !s.running && !!s.error);
+    if (s.running && s.total) {
+      box.textContent = `Describing new pictures: ${Math.min(s.done + 1, s.total)} of ${s.total}` +
+        (s.waiting ? " (waiting for the current AI job)" : "");
+    } else box.textContent = s.running ? "" : (s.error || "");
+    if (describeWasRunning && !s.running) {
+      await loadStats();
+      if (document.getElementById("view-review").classList.contains("active")) loadReview();
+      if (s.done) toast(`Described ${s.done} new picture${s.done === 1 ? "" : "s"}`);
+    }
+    describeWasRunning = s.running;
+  }
+  setTimeout(pollDescribe, 3000);
+}
 
 function showTab(name) {
-  for (const n of ["library", "review", "search", "chat", "layouts", "books", "drafts", "workshops"]) {
+  for (const n of ["library", "review", "search", "chat", "layouts", "video", "books", "drafts", "workshops", "settings"]) {
     document.getElementById("view-" + n).classList.toggle("active", n === name);
-    document.getElementById("tab-" + n).classList.toggle("active", n === name);
+    document.getElementById(n === "video" ? "open-designer" : "tab-" + n).classList.toggle("active", n === name);
   }
   if (name === "review") { loadCats().then(loadReview); }
   if (name === "books") { loadBooks(); }
   if (name === "drafts") { loadDrafts(); }
   if (name === "layouts") { loadGallery(); }
+  if (name === "video") { vlLoad(); }
+  if (name === "settings") { loadSettings(); loadAiSettings(); loadBuffer(); }
   if (name === "chat" || name === "workshops") placeChat(name);
   if (name === "workshops") loadWsFile();
 }
@@ -713,6 +880,7 @@ async function pollChat() {
     }
     if (r.cut) { const c = document.createElement("button"); c.className = "copybtn"; c.style.marginLeft = "6px"; c.textContent = "Cut off at the length limit: Continue"; c.onclick = () => { c.remove(); sendChat("Please continue."); }; row.appendChild(c); }
     curMeta.appendChild(row);
+    if (r.style) curMeta.insertAdjacentHTML("beforeend", `<div><b>${esc(r.style)}</b></div>`);
     if (r.saved) {
       loadWsFile();
       curMeta.insertAdjacentHTML("beforeend", `<div><b>Saved as a draft: ${esc(r.saved)}.</b> The AI will not use it until you approve it.${r.backup ? ` Your old file was moved to ${esc(r.backup)}.` : ""}${r.cut ? " The write-up hit the length limit, so check the end of it." : ""}</div>`);
@@ -723,26 +891,78 @@ async function pollChat() {
   if (atBottom) t.scrollTop = t.scrollHeight;
 }
 /* ---------- create a post (panel beside the chat) ---------- */
-let postJobId = null, curUserMsg = "", post = { captions: {}, images: [], candidates: [] }, platforms = [];
+let postJobId = null, curUserMsg = "", post = { captions: {}, ai: {}, warn: {}, images: [], candidates: [] }, platforms = [];
 const CAPTION_RE = /\b(captions?|posts?|reels?|tiktoks?|instagram|insta|ig|facebook|fb|youtube|shorts)\b/i;
 const PLAT_WORDS = { Facebook: /\b(facebook|fb)\b/i, Instagram: /\b(instagram|insta|ig)\b/i, TikTok: /\b(tik ?tok)\b/i, YouTube: /\b(youtube|shorts|yt)\b/i };
 async function openPost(userMsg, answer) {
   if (!platforms.length) platforms = await safe(() => api().post_platforms()) || [];
   const named = platforms.filter(p => PLAT_WORDS[p] && PLAT_WORDS[p].test(userMsg));
   const isCaption = CAPTION_RE.test(userMsg) && named.length > 0;
-  post = { captions: {}, images: [], candidates: [] };
+  post = { captions: {}, ai: {}, warn: {}, images: [], candidates: [] };
   if (dzMode === "alone") { dzPostD = null; dzPostHist = []; } else { D = null; dzHist = []; }   // a new post: no design yet
   document.getElementById("pp-title").value = "";
-  document.getElementById("pp-elprompt").value = "";
-  document.getElementById("pp-elstatus").textContent = ""; document.getElementById("pp-elresult").innerHTML = "";
   document.getElementById("pp-idea").value = isCaption ? userMsg : answer;      // a caption answer: the request is the idea
-  if (isCaption) named.forEach(p => post.captions[p] = answer);
+  if (isCaption) named.forEach(p => { post.captions[p] = answer; post.ai[p] = answer.trim(); });
   document.getElementById("pp-plats").innerHTML = platforms.map(p =>
     `<label><input type="checkbox" value="${esc(p)}" ${named.includes(p) ? "checked" : ""} onchange="drawCaptions()"> ${esc(p)}</label>`).join("");
   document.getElementById("pp-status").textContent = chk("opt-spoilers")
     ? "Include spoilers is ticked: check the idea has nothing from unreleased chapters. (Captions are written without spoilers.)" : "";
   drawCaptions(); drawImages();
   document.getElementById("postpanel").classList.add("open");
+}
+let tz = { chapters: [], sug: [] };
+async function teaseLoad() {
+  const r = await safe(() => api().tease_chapters());
+  if (!r) return;
+  const keep = document.getElementById("tz-ch").value;
+  tz.chapters = r;
+  document.getElementById("tz-ch").innerHTML = r.map((c, i) =>
+    `<option value="${i}">${esc(c.book)}, chapter ${esc(c.ch)}${c.title && c.title !== "Chapter " + c.ch ? " - " + esc(c.title) : ""}${c.released ? " (out)" : c.date ? " (out " + esc(c.date) + ")" : ""}</option>`).join("")
+    || '<option value="">No unreleased chapters found in the Knowledge Base</option>';
+  if (keep && r[keep]) document.getElementById("tz-ch").value = keep;
+  teaseDraw();
+}
+function teaseCur() { return tz.chapters[Number(document.getElementById("tz-ch").value)]; }
+function teaseSync() { document.querySelectorAll("#tz-lines textarea").forEach(t => { tz.sug[Number(t.dataset.i)] = t.value; }); }
+function teaseDraw() {
+  const c = teaseCur();
+  document.getElementById("tz-lines").innerHTML = tz.sug.map((s, i) => `<div class="ppcap"><textarea rows="2" data-i="${i}" aria-label="Suggested tease line ${i + 1}">${esc(s)}</textarea>
+    <div class="row2"><button type="button" data-testid="tz-approve" data-i="${i}" onclick="teaseApprove(this.dataset.i)">Approve and save</button>
+    <button type="button" data-i="${i}" onclick="teaseSync(); tz.sug.splice(this.dataset.i, 1); teaseDraw()">Drop</button></div></div>`).join("");
+  document.getElementById("tz-approved").innerHTML = c && c.lines.length ? '<div class="ppsec">Approved for this chapter</div>' + c.lines.map((l, i) =>
+    `<div class="ppcap"><div>${esc(l)}</div><div class="row2"><button type="button" data-testid="tz-use" data-i="${i}" onclick="teaseUse(this.dataset.i)">Use in this post</button>
+    <button type="button" data-i="${i}" onclick="teaseDelete(this.dataset.i)">Delete</button></div></div>`).join("") : "";
+}
+async function teaseSuggest() {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const c = teaseCur();
+  if (!c) { toast("Pick a chapter first."); return; }
+  const r = await safe(() => api().tease_suggest_start(c.book, c.ch, document.getElementById("tz-note").value));
+  if (!r) return;
+  const status = document.getElementById("tz-status");
+  status.dataset.what = `Reading the chapter notes (about ${r.info.read_seconds} s), then writing lines...`;
+  const res = await runJob(r, null, status);
+  if (!res || res.error) return;
+  tz.sug = res.lines || [];
+  status.textContent = tz.sug.length ? "" : "The AI saw no clear challenge to tease. Type what happens above, or write a line yourself.";
+  teaseDraw();
+}
+async function teaseApprove(i) {
+  teaseSync();
+  const c = teaseCur(), box = document.querySelector(`#tz-lines textarea[data-i="${i}"]`);
+  const r = await safe(() => api().tease_save(c.book, c.ch, box.value));
+  if (!r) return;
+  c.lines = r; tz.sug.splice(Number(i), 1); teaseDraw(); toast("Saved. Posts about this release can use it.");
+}
+async function teaseDelete(i) {
+  const c = teaseCur();
+  const r = await safe(() => api().tease_delete(c.book, c.ch, c.lines[Number(i)]));
+  if (r) { c.lines = r; teaseDraw(); }
+}
+function teaseUse(i) {
+  const c = teaseCur();
+  document.getElementById("pp-idea").value = `Release post for ${c.book}, chapter ${c.ch}${c.date ? " (out " + c.date + ")" : ""}. Tease: ${c.lines[Number(i)]}`;
+  toast("Added to the idea. Write the captions below.");
 }
 function closePost() { document.getElementById("postpanel").classList.remove("open"); }
 function ticked() { return [...document.querySelectorAll("#pp-plats input:checked")].map(i => i.value); }
@@ -751,7 +971,7 @@ function drawCaptions() {
   document.getElementById("pp-caps").innerHTML = ticked().map(p => `<div class="ppcap"><div class="row2"><b style="flex:1">${esc(p)}</b>
       <button type="button" class="copybtn" data-p="${esc(p)}" onclick="writeCaption(this.dataset.p)">${post.captions[p] ? "Rewrite" : "Write"}</button>
       <button type="button" class="copybtn" data-p="${esc(p)}" onclick="copyText(document.querySelector('#pp-caps textarea[data-p=&quot;'+this.dataset.p+'&quot;]').value)">Copy</button></div>
-      <textarea rows="6" data-p="${esc(p)}" aria-label="${esc(p)} caption" placeholder="Press Write, or type your own"></textarea></div>`).join("")
+      <textarea rows="6" data-p="${esc(p)}" aria-label="${esc(p)} caption" placeholder="Press Write, or type your own"></textarea>${post.warn[p] ? `<div class="muted">${esc(post.warn[p])}</div>` : ""}</div>`).join("")
     || '<div class="muted">Tick the platforms this post is for.</div>';
   document.querySelectorAll("#pp-caps textarea").forEach(t => t.value = post.captions[t.dataset.p] || "");
 }
@@ -776,7 +996,7 @@ async function writeCaption(p) {
   status.dataset.what = `Writing the ${p} caption (about ${r.info.read_seconds} s to read, then writing)...`;
   const box = () => document.querySelector(`#pp-caps textarea[data-p="${p}"]`);
   const res = await runJob(r, t => { const b = box(); if (b) b.value = t; });
-  if (res && !res.error) { post.captions[p] = res.text.trim(); const b = box(); if (b) b.value = post.captions[p]; drawCaptions(); }
+  if (res && !res.error) { post.captions[p] = post.ai[p] = res.text.trim(); post.warn[p] = res.repeat || ""; const b = box(); if (b) b.value = post.captions[p]; drawCaptions(); }
 }
 async function writeAllCaptions() {
   drawCaptions();
@@ -815,40 +1035,82 @@ function drawImages() {
 }
 function removeImg(i) { post.images.splice(i, 1); drawImages(); }
 function addImg(i) { post.images = [{ ...post.candidates[i], why: "" }]; drawImages(); }       // one image per post: replaces
-async function writeElementPrompt() {
-  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
-  const r = await safe(() => api().element_prompt_start(document.getElementById("pp-idea").value));
-  if (!r) return;
-  const box = document.getElementById("pp-elprompt"), status = document.getElementById("pp-status");
-  status.dataset.what = `Writing the element prompt (about ${r.info.read_seconds} s to read, then writing)...`;
-  const res = await runJob(r, t => { box.value = t; });
-  if (res && !res.error) box.value = res.text;
-}
-async function makeElement() {
-  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
-  const r = await safe(() => api().element_generate_start(document.getElementById("pp-elprompt").value));
-  if (!r) return;
-  const status = document.getElementById("pp-elstatus"), result = document.getElementById("pp-elresult");
-  result.innerHTML = "";
-  chatBusy = true; postJobId = r.id;
-  const timer = setInterval(async () => {
-    const p = await safe(() => api().chat_poll(r.id));
-    if (!p) { clearInterval(timer); chatBusy = false; return; }
-    status.textContent = `${p.stage || "Working"}... ${p.seconds || 0} s`;
-    if (!p.done) return;
-    clearInterval(timer); chatBusy = false;
-    if (p.error) { status.textContent = "Error: " + p.error; return; }
-    if (!p.path) { status.textContent = `Stopped after ${p.seconds} s.`; return; }
-    status.textContent = `Made in ${p.seconds} s. Saved to ${p.path}`;
-    const src = await safe(() => api().thumb(p.path, 320));
-    result.innerHTML = src ? `<img alt="New element" src="${src}" style="max-width:100%;border-radius:6px">` : "";
-  }, 2000);
-}
-async function savePost() {
+const PUB = ["Facebook", "Instagram", "TikTok"];
+let pubVideos = [], pubFolder = "", pubTimer = null;
+function postData() {
   drawCaptions();
   const caps = {}; ticked().forEach(p => { if ((post.captions[p] || "").trim()) caps[p] = post.captions[p]; });
-  const r = await safe(() => api().post_save({ title: document.getElementById("pp-title").value, idea: document.getElementById("pp-idea").value,
-    captions: caps, image: post.images.length ? { rel_path: post.images[0].rel_path, why: post.images[0].why || "" } : null }));
+  return { title: document.getElementById("pp-title").value, idea: document.getElementById("pp-idea").value,
+    captions: caps, drafts: post.ai, image: post.images.length ? { rel_path: post.images[0].rel_path, why: post.images[0].why || "" } : null };
+}
+async function pubDraw() {
+  drawCaptions();
+  pubVideos = await safe(() => api().buffer_videos()) || [];
+  const plats = ticked(), pic = post.images.length ? "Picture: " + (post.images[0].filename || post.images[0].rel_path.split("/").pop()) : "";
+  const vids = pubVideos.map((v, i) => `<option value="v${i}">Video: ${esc(v.name)}</option>`).join("");
+  const rows = PUB.filter(p => plats.includes(p)).map(p => {
+    const first = (p === "TikTok" && pubVideos.length) || !pic ? "v0" : "pic";
+    return `<div class="dzrow" data-pub="${esc(p)}"><label><input type="checkbox" checked data-testid="pub-on-${esc(p)}"> <b>${esc(p)}</b></label>
+      <select data-testid="pub-what-${esc(p)}" aria-label="What to post on ${esc(p)}">${pic ? `<option value="pic">${esc(pic)}</option>` : ""}${vids}</select></div>`
+      .replace(`value="${first}"`, `value="${first}" selected`);
+  }).join("");
+  document.getElementById("pub-rows").innerHTML = rows || '<div class="muted">Tick Facebook, Instagram or TikTok under Captions first.</div>';
+  if (!pic && !pubVideos.length && rows) document.getElementById("pub-rows").insertAdjacentHTML("beforeend", '<div class="muted">No picture or video yet: design the post picture, or make a video.</div>');
+  const yt = document.getElementById("pub-yt");
+  if (!plats.includes("YouTube")) { yt.innerHTML = ""; return; }
+  const title = (document.getElementById("pp-title").value || document.getElementById("pp-idea").value.split("\n")[0] || "").trim().slice(0, 100);
+  yt.innerHTML = `<div class="ppsec">YouTube Shorts (by hand)</div>
+    <label>Title <input id="yt-title" class="txt" maxlength="100" data-testid="yt-title" value="${esc(title)}"></label>
+    <div class="dzrow"><button type="button" class="copybtn" onclick="copyText(document.getElementById('yt-title').value)">Copy title</button>
+      <button type="button" class="copybtn" onclick="copyText(post.captions.YouTube || '')">Copy description (YouTube caption)</button></div>
+    <label>Video <select id="yt-video" data-testid="yt-video">${pubVideos.map(v => `<option value="${esc(v.path)}">${esc(v.name)}</option>`).join("") || '<option value="">No videos made yet</option>'}</select></label>
+    <button type="button" data-testid="yt-open" onclick="safe(() => api().youtube_open(document.getElementById('yt-video').value))">Open YouTube Studio and the video's folder</button>
+    <div class="muted">In YouTube Studio: Create > Upload videos, drag the video in, paste the title and description.</div>`;
+}
+function pubWhen() { document.getElementById("pub-at").style.display = document.getElementById("pub-when").value === "schedule" ? "" : "none"; }
+const PUB_WORDS = { draft: "Saved as a draft in Buffer", scheduled: "Scheduled", sending: "Sending now", sent: "Posted",
+  error: "Buffer couldn't post it", needs_approval: "Waiting for approval in Buffer", "not sent": "Not sent" };
+function pubShow(recs) {
+  document.getElementById("pub-results").innerHTML = (recs || []).map(r => {
+    let w = PUB_WORDS[r.status] || r.status || "";
+    if (r.status === "scheduled" && r.due_at) w += " for " + new Date(r.due_at).toLocaleString();
+    return `<div data-testid="pub-result-${esc(r.platform)}"><b>${esc(r.platform)}</b>: ${esc(w)}${r.error ? ` <span class="muted">(${esc(r.error)})</span>` : ""}${r.link ? ` <a href="${esc(r.link)}" target="_blank">open</a>` : ""}</div>`;
+  }).join("") + (pubFolder && (recs || []).some(r => r.buffer_id) ? `<button type="button" class="copybtn" data-testid="pub-check" onclick="pubCheck()">Check status</button>` : "");
+}
+async function pubCheck() {
+  const r = await safe(() => api().buffer_status(pubFolder)); if (r) { pubShow(r); toast("Status updated"); }
+}
+async function pubSend() {
+  const when = document.getElementById("pub-when").value, at = document.getElementById("pub-at").value;
+  const items = [...document.querySelectorAll("#pub-rows [data-pub]")].filter(d => d.querySelector("input").checked).map(d => {
+    const v = d.querySelector("select").value;
+    return v === "pic" ? { platform: d.dataset.pub, kind: "picture" } : { platform: d.dataset.pub, kind: "video", video: (pubVideos[+v.slice(1)] || {}).path };
+  });
+  if (!items.length) { toast("Tick at least one of Facebook, Instagram or TikTok."); return; }
+  let due = "";
+  if (when === "schedule") { if (!at) { toast("Pick a date and time."); return; } due = new Date(at).toISOString(); }
+  if (when === "now" && !confirmInline("pub-send", "Post now: it goes live straight away. Press Send to Buffer again to go ahead.")) return;
+  const st = document.getElementById("pub-status");
+  const r = await safe(() => api().buffer_send(postData(), { when, due_at: due, items }));
+  if (!r) return;
+  pubFolder = r.path.split("/").slice(0, -1).join("/");
+  st.textContent = "Saved to " + r.path + ". Sending...";
+  clearInterval(pubTimer);
+  pubTimer = setInterval(async () => {
+    const j = await safe(() => api().buffer_poll(r.id));
+    if (!j) { clearInterval(pubTimer); return; }
+    st.textContent = j.error || j.stage;
+    pubShow(j.results);
+    if (j.done) { clearInterval(pubTimer); if (!j.error) st.textContent = "Done. Saved to " + r.path; }
+  }, 1000);
+}
+let confirmArm = {};
+function confirmInline(key, msg) {      // second press within 8 seconds goes ahead (no pop-up windows)
+  if (confirmArm[key] && Date.now() - confirmArm[key] < 8000) { confirmArm[key] = 0; return true; }
+  confirmArm[key] = Date.now(); document.getElementById("pub-status").textContent = msg; return false;
+}
+async function savePost() {
+  const r = await safe(() => api().post_save(postData()));
   if (r && r.ok) { toast("Saved: " + r.path); document.getElementById("pp-status").textContent = "Saved to " + r.path; }
 }
 function stopChat() { if (chatId) safe(() => api().chat_stop(chatId)); if (postJobId) safe(() => api().chat_stop(postJobId)); }
@@ -980,6 +1242,83 @@ function spoilerToggle(el) {
 
 /* ---------- drafts to check ---------- */
 let drafts = [];
+/* ---------- Settings: AI model ---------- */
+async function loadSettings() {
+  const st = document.getElementById("set-model-status"), sel = document.getElementById("set-model");
+  st.textContent = "Asking Ollama for its models...";
+  const r = await safe(() => api().models_list());
+  if (!r) return;
+  sel.innerHTML = r.models.map(m => `<option value="${esc(m.name)}">${esc(m.name)}${m.params ? " (" + esc(m.params) + ")" : ""}${m.size_gb ? ", " + m.size_gb + " GB" : ""}</option>`).join("");
+  if (!r.ok) { st.textContent = r.error; return; }
+  if (!r.models.length) { st.textContent = "Ollama has no models yet. In PowerShell: ollama pull <name>, then Refresh."; return; }
+  if (r.installed) { sel.value = r.current; st.textContent = "In use: " + r.current; }
+  else st.textContent = `The model in your settings (${r.current || "none"}) is not on this computer: pick one and press Use this model.`;
+}
+async function loadBuffer() {
+  const r = await safe(() => api().buffer_settings()); if (!r) return;
+  const k = document.getElementById("set-buffer-key"); k.value = "";
+  k.placeholder = r.has_key ? `Key saved${r.ends ? " (ends in " + r.ends + ")" : ""}: paste a new one to replace it` : "Paste your Buffer key";
+  document.getElementById("set-buffer-status").textContent = r.has_key ? "Key saved. Press Check connection to see your accounts." : "No key yet.";
+}
+async function saveBufferKey() {
+  const k = document.getElementById("set-buffer-key").value.trim();
+  if (!k) { toast("Paste the key first."); return; }
+  const r = await safe(() => api().buffer_key_save(k)); if (!r) return;
+  await loadBuffer(); toast("Buffer key saved"); checkBuffer();
+}
+async function checkBuffer() {
+  const st = document.getElementById("set-buffer-status"); st.textContent = "Asking Buffer...";
+  const r = await safe(() => api().buffer_check()); if (!r) { st.textContent = ""; return; }
+  if (!r.ok) { st.textContent = r.error; return; }
+  st.innerHTML = `Buffer: <b>${esc(r.organization)}</b>. ` + Object.entries(r.channels).map(([p, c]) =>
+    c.ok ? `${esc(p)}: connected (${esc(c.name)})` : `${esc(p)}: ${esc(c.why)}`).join(". ") + ".";
+}
+async function loadAiSettings() {
+  const r = await safe(() => api().ai_settings_get());
+  if (r) drawAiSettings(r);
+}
+function drawAiSettings(r) {
+  document.getElementById("set-cores-n").textContent = r.cores + (r.cores === 1 ? " core" : " cores");
+  const cs = document.getElementById("set-cores");
+  cs.innerHTML = Array.from({length: r.cores}, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+  cs.value = String(r.cpu_threads);
+  document.getElementById("set-jobs").innerHTML = r.jobs.map(j => `<div class="setjob" data-testid="set-job-${esc(j.id)}">
+    <h4>${esc(j.name)}</h4><p class="muted">${esc(j.help)}</p>
+    <div class="setfields">${j.boxes.map(setBox).join("")}</div></div>`).join("");
+  document.getElementById("set-ai-status").textContent = "";
+}
+function setBox(b) {
+  const start = "Starting value: " + (b.default == null ? "the model's own" : b.default);
+  if (b.choices) {
+    const sizes = b.choices.slice();
+    if (b.value != null && !sizes.includes(b.value)) sizes.push(b.value);        // a size saved before the list
+    sizes.sort((x, y) => x - y);
+    const opts = (b.blank_ok ? [`<option value="">model's own</option>`] : [])
+      .concat(sizes.map(n => `<option value="${n}"${n === b.value ? " selected" : ""}>${n}</option>`));
+    return `<label title="${start}">${esc(b.label)}<select class="small" data-key="${esc(b.key)}" data-testid="set-${esc(b.key)}">${opts.join("")}</select></label>`;
+  }
+  return `<label title="${b.min} to ${b.max}. ${start}">${esc(b.label)}
+      <input type="number" data-key="${esc(b.key)}" data-testid="set-${esc(b.key)}" min="${b.min}" max="${b.max}" step="${b.step}"
+        value="${b.value == null ? "" : b.value}" placeholder="${b.blank_ok ? "model's own" : ""}"></label>`;
+}
+async function saveAiSettings() {
+  const updates = { cpu_threads: document.getElementById("set-cores").value };
+  document.querySelectorAll("#set-jobs [data-key]").forEach(i => { updates[i.dataset.key] = i.value; });
+  const st = document.getElementById("set-ai-status");
+  try { drawAiSettings(await api().ai_settings_save(updates)); }
+  catch (e) { st.textContent = String((e && e.message) || e).replace(/^Error:\s*/, ""); return; }
+  st.textContent = "Saved. Used from the next answer on.";
+  toast("AI settings saved");
+}
+async function setModel() {
+  if (chatBusy) { toast("Wait for the current answer to finish."); return; }
+  const name = document.getElementById("set-model").value;
+  if (!name) return;
+  const r = await safe(() => api().model_set(name));
+  if (!r) return;
+  document.getElementById("set-model-status").textContent = "In use: " + r.model;
+  toast("The app now uses " + r.model);
+}
 /* ---------- Layouts tab ---------- */
 let lg = { layouts: [], groups: [], show: "All", size: "4:5", thumbs: {}, queue: [], busy: false, pictures: 0 };
 async function loadGallery() {
@@ -989,7 +1328,6 @@ async function loadGallery() {
   if (lg.show !== "All" && lg.show !== "Favourites" && !lg.groups.includes(lg.show)) lg.show = "All";
   drawGallery();
 }
-function lgSize(s) { lg.size = s; drawGallery(); }
 function lgShow(g) { lg.show = g; drawGallery(); }
 function lgNote() {
   const n = lg.layouts.filter(l => l.favourite).length;
@@ -1002,8 +1340,6 @@ function drawGallery() {
   const chips = ["All", ...lg.groups, "Favourites"];
   document.getElementById("lg-groups").innerHTML = chips.map(g =>
     `<button type="button" aria-pressed="${g === lg.show}" data-g="${esc(g)}" onclick="lgShow(this.dataset.g)">${esc(g)}</button>`).join("");
-  document.getElementById("lg-s45").setAttribute("aria-pressed", lg.size === "4:5");
-  document.getElementById("lg-s916").setAttribute("aria-pressed", lg.size === "9:16");
   lgNote();
   const show = lg.layouts.filter(l => lg.show === "All" || (lg.show === "Favourites" ? l.favourite : l.group === lg.show));
   const card = l => `<div class="lgcard${l.favourite ? " fav" : ""}" data-testid="lg-card" data-id="${esc(l.id)}">
@@ -1152,7 +1488,7 @@ let D = null, dzSz = "4:5", dzSel = -1, dzR = null, dzHist = [], dzLayouts = [],
 const DZ_KIND_NAME = { background: "Background", character: "Character", cover: "Book cover", crest: "Emblem", element: "Element", logo: "Logo", author: "Author photo" };
 function dzLayer() { return D && dzSel >= 0 ? D.sizes[dzSz].layers[dzSel] : null; }
 function dzPush() { if (D) { dzHist.push(JSON.stringify(D)); if (dzHist.length > 60) dzHist.shift(); } }
-function dzUndo() { if (!dzHist.length) { toast("Nothing to undo."); return; } D = JSON.parse(dzHist.pop()); if (dzSel >= D.sizes[dzSz].layers.length) dzSel = -1; dzVideoControls(); dzRender(); dzSide(); }
+function dzUndo() { if (!dzHist.length) { toast("Nothing to undo."); return; } D = JSON.parse(dzHist.pop()); if (dzSel >= D.sizes[dzSz].layers.length) dzSel = -1; dzRender(); dzSide(); }
 async function dzOpen() {
   document.getElementById("designer").classList.add("open");
   if (!dzLayouts.length) dzLayouts = await safe(() => api().design_layouts()) || [];
@@ -1172,6 +1508,45 @@ function dzSetMode(mode) {
   document.getElementById("dz-title").textContent = alone ? "Designer" : "Post picture";
   document.getElementById("dz-name").style.display = alone ? "" : "none";
   document.getElementById("dz-aibtn").style.display = alone ? "none" : "";
+  document.getElementById("dz-tabs").style.display = "";             // Picture (4:5) and Video, in both modes (16 Dec)
+}
+/* Designer has two tabs, Picture (4:5) and Video. Going back to Picture keeps the design you were working on.
+   For a post (16 Dec), Video opens the video maker filled in with the AI's plan for this post: its video template,
+   pictures and words. You check it, add music and press Make video. */
+function dzToVideo() {
+  vl.forPost = dzMode === "post";
+  vl.plan = vl.forPost && D && D.video ? D.video : null;
+  dzClose(); showTab("video");
+}
+function vlPostNote() {
+  const box = vlEl("post");
+  box.hidden = !vl.forPost;
+  if (!vl.forPost) return;
+  box.innerHTML = (vl.planUsed ? `<b>Video for your post</b>: the AI chose <b>${esc(vl.planUsed)}</b> with its pictures and words. Check them, add your music under Sound, then press Make video.`
+    : `<b>Video for your post</b>: the AI has no video plan for this post yet. Press Let the AI choose again in the picture, or pick a style here.`)
+    + ` <button type="button" data-testid="vl-back-to-post" onclick="vlBackToPost()">Back to the post picture</button>`;
+}
+function vlApplyPlan() {
+  const p = vl.plan; vl.plan = null;
+  const layout = p && vl.list.find(l => l.id === p.layout);
+  if (!layout) { vlPostNote(); return; }
+  vl.id = layout.id; vl.mood = "All"; vl.planUsed = layout.name;
+  vl.pics = p.pictures.map(x => ({path: x.path, face: x.face || null}));
+  vlEl("cover").value = p.cover || ""; vlEl("back").value = p.backdrop || "";
+  if (layout.script) vl.script = p.lines.join("\n"); else vl.lines = p.lines.slice();
+  vlEl("cta").value = p.cta || "";
+  vlEl("editor").hidden = true; vlEl("tl").hidden = true; vl.tl = null;
+  vlDraw(); vlChosen(); vlPostNote();
+}
+async function vlBackToPost() {
+  vl.forPost = false; vlPostNote();
+  showTab("chat"); dzSetMode("post"); await dzOpen();
+  if (D) dzAfterNew();
+}
+async function designerPicture() {
+  if (vl.forPost) { await vlBackToPost(); return; }
+  if (dzMode === "alone" && D) { await dzOpen(); dzAfterNew(); return; }
+  await designerAlone();
 }
 async function designerAlone() {
   dzSetMode("alone");
@@ -1193,7 +1568,12 @@ async function designPicture() {
 async function dzAi(ideaArg) {
   if (chatBusy) { toast("Wait for the current answer to finish."); return; }
   const idea = ideaArg || document.getElementById("pp-idea").value;
-  const r = await safe(() => api().design_start(idea));
+  const pic = (post && post.images && post.images[0] && post.images[0].rel_path) || "";
+  const chosen = pic && !pic.startsWith("Output/") ? pic : null;        // your picture from the post panel goes in
+  // 'Let the AI choose again' (no idea passed): a clearly different design from the one on screen (16 Dec)
+  const again = !ideaArg && D ? { layout: D.layout, video: D.video ? D.video.layout : "",
+    pictures: [...Object.values(D.picks || {}), ...(D.sizes["4:5"].layers.filter(l => l.src).map(l => l.src))] } : null;
+  const r = await safe(() => api().design_start(idea, chosen, again));
   if (!r) return;
   const st = document.getElementById("dz-status");
   if (!r.id) { st.textContent = r.error; if (!D && dzLayouts.length) { D = await safe(() => api().design_new(dzLayouts[0].id)); dzAfterNew(); } return; }
@@ -1204,79 +1584,17 @@ async function dzAi(ideaArg) {
   if (!res || res.error || !res.design) { st.textContent = res && res.error ? "Error: " + res.error : "The AI did not answer."; return; }
   dzPush(); D = res.design; dzAfterNew();
   st.textContent = res.used_ai ? (D.why ? "AI: " + D.why : "Chosen by the AI. Change anything you like.") : "The AI's answer could not be read, so the best matches were used. Change anything you like.";
+  if (D.video && D.video.used_ai) st.textContent += ` Video: ${D.video.name} (open the Video tab to check it and make it).`;
+  if (res.used_ai && (D.ai_changes || []).length) st.textContent += " The AI also changed the layout: anything it added is its own layer ('AI element' / 'AI text'), so you can move or delete it.";
+  const rc = [...new Set((D.readable_changes || []).map(n => n.replace(/^[^:]+: /, "")))];
+  const tooLong = rc.filter(n => n.includes("too long"));
+  if (rc.length) st.textContent += " Text was made readable in the Instagram grid (at least 70 px, clear colours)." +
+    (tooLong.length ? " Still too long to read in the grid: " + tooLong.map(n => n.split(" is too long")[0]).join(", ") + ". Shorten it." : "");
 }
-function dzAfterNew() { dzSel = -1; document.getElementById("dz-layout").value = D.layout; dzVideoControls(); dzRender(); dzSide(); }
-function dzVideoControls() {
-  const m = dzMotionNow();
-  document.getElementById("dz-vbg").value = m.background;
-  for (const n of [1, 2]) {
-    const sel = document.getElementById(n === 1 ? "dz-vpart" : "dz-vpart2");
-    if (!sel.options.length) sel.innerHTML = DZ_EFFECTS.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
-    const kind = m[n === 1 ? "particles" : "particles2"], col = m[n === 1 ? "colour" : "colour2"];
-    sel.value = kind;
-    document.getElementById("dz-vown" + n).checked = !!col;
-    document.getElementById("dz-vcol" + n).value = col || dzNatural(kind);
-  }
-  document.getElementById("dz-vflick").checked = !!m.flicker; document.getElementById("dz-vheart").checked = !!m.heartbeat;
-  document.getElementById("dz-vred").checked = !!m.red_glow;
-  document.getElementById("dz-vlen").value = String(m.seconds);
-}
-// Particle effects for videos: [value, label, natural colour]. Up to two at once (Effect 1 and Effect 2).
-const DZ_EFFECTS = [["none", "None", "#ffffff"], ["embers", "Embers rising", "#f2963c"], ["dust", "Dust falling", "#ebe4d6"],
-  ["petals", "Rose petals falling", "#961224"], ["snow", "Snow", "#f6f8ff"], ["rain", "Rain", "#becde4"], ["ash", "Ash falling", "#96928e"],
-  ["fireflies", "Fireflies / glowing orbs", "#ffd66e"], ["sparkles", "Sparkles", "#fff6d7"], ["bats", "Bats flying across", "#0e0b10"],
-  ["mist", "Mist along the bottom", "#cdd2dc"], ["blood", "Blood drops falling", "#7d0610"], ["feathers", "Black feathers drifting", "#16121a"],
-  ["runes", "Glowing runes floating up", "#e62832"]];
-// Text box video effects: how it arrives at the start, and one effect all through.
-const DZ_TEXT_IN = [["fade", "Fades in"], ["type", "Letters appear one by one"], ["drip", "Drips in"], ["blur", "Blurry to sharp"], ["burn", "Burns in"], ["none", "Shows straight away"]];
-const DZ_TEXT_FX = [["none", "Nothing"], ["glitch", "Glitch flicker"], ["candle", "Candle flicker"], ["drip", "Blood dripping"], ["shadow", "Shadow drifting"]];
-function dzNatural(kind) { return (DZ_EFFECTS.find(e => e[0] === kind) || DZ_EFFECTS[0])[2]; }
-function dzMotionNow() {
-  return Object.assign({ background: "zoom", particles: "embers", particles2: "none", colour: "", colour2: "", flicker: false, heartbeat: false, red_glow: false, glitch: false, seconds: 60 }, (D && D.motion) || {});
-}
-function dzMotion(k, v) { if (!D) return; dzPush(); D.motion = Object.assign({}, D.motion || {}, { [k]: v }); }
-function dzEffect(n, v) {
-  if (!D) return;
-  const other = dzMotionNow()[n === 1 ? "particles2" : "particles"];
-  if (v !== "none" && v === other) { toast("That effect is already Effect " + (n === 1 ? 2 : 1) + ". Pick a different one."); dzVideoControls(); return; }
-  dzMotion(n === 1 ? "particles" : "particles2", v);
-  if (!document.getElementById("dz-vown" + n).checked) document.getElementById("dz-vcol" + n).value = dzNatural(v);
-}
-function dzColour(n, picked) {
-  const own = document.getElementById("dz-vown" + n);
-  if (picked) own.checked = true;
-  dzMotion(n === 1 ? "colour" : "colour2", own.checked ? document.getElementById("dz-vcol" + n).value : "");
-  if (!own.checked) document.getElementById("dz-vcol" + n).value = dzNatural(dzMotionNow()[n === 1 ? "particles" : "particles2"]);
-}
-let dzVideoId = null;
-async function dzVideo() {
-  if (!D) return;
-  if (chatBusy) { toast("Wait for the current job to finish."); return; }
-  const r = await safe(() => api().video_start(D, document.getElementById("pp-title").value));
-  if (!r) return;
-  const st = document.getElementById("dz-vstatus");
-  chatBusy = true; dzVideoId = r.id; postJobId = r.id;
-  const timer = setInterval(async () => {
-    const p = await safe(() => api().chat_poll(r.id));
-    if (!p) { clearInterval(timer); chatBusy = false; return; }
-    st.textContent = `${p.stage || "Working"}... ${p.seconds || 0} s`;
-    if (!p.done) return;
-    clearInterval(timer); chatBusy = false; dzVideoId = null;
-    if (p.error) { st.textContent = "Error: " + p.error; return; }
-    st.textContent = p.path ? `Made in ${p.seconds} s. Saved to ${p.path}` : "Stopped.";
-    if (p.path) toast("Video saved: " + p.path);
-  }, 1000);
-}
-function dzStopVideo() { if (dzVideoId) safe(() => api().chat_stop(dzVideoId)); }
+function dzAfterNew() { dzSel = -1; document.getElementById("dz-layout").value = D.layout; dzRender(); dzSide(); }
 async function dzSwitchLayout(id) {
   if (!D || id === D.layout) return;
   dzPush(); D = await safe(() => api().design_switch(D, id)); dzAfterNew();
-}
-function dzSize(s) {
-  dzSz = s; dzSel = -1;
-  document.getElementById("dz-s45").classList.toggle("on", s === "4:5");
-  document.getElementById("dz-s916").classList.toggle("on", s === "9:16");
-  dzRender(); dzSide();
 }
 function dzBusy(msg) { const b = document.getElementById("dz-busy"); b.textContent = msg; b.style.display = msg ? "block" : "none"; }
 function dzFit() {                                  // size the stage to the space available
@@ -1350,13 +1668,15 @@ function dzLabel(l) {
   if (l.type === "shape") return l.label || "Ornament";
   return l.label || (l.type === "text" ? "Text" : DZ_KIND_NAME[l.kind] || "Picture");
 }
-function dzContent(l) { return l.type === "image" ? (l.src || D.picks[l.slot] || "") : l.type === "text" ? ("text" in l ? l.text : (D.texts[l.slot] || "")) : ""; }
+function dzContent(l) { return l.type === "image" ? (l.src || D.picks[l.slot] || l.default || "") : l.type === "text" ? ("text" in l ? l.text : (D.texts[l.slot] || "")) : ""; }
 function dzSide() { if (!D) return; dzLayersList(); dzProps(); }
 function dzLayersList() {
   const ls = D.sizes[dzSz].layers;
   document.getElementById("dz-layers").innerHTML = ls.map((l, i) => i).reverse().map(i => {
     const l = ls[i], c = dzContent(l), sub = l.type === "image" ? (c ? c.split("/").pop() : "empty") : l.type === "text" ? c.slice(0, 24) : "";
-    return `<div class="dzl${i === dzSel ? " sel" : ""}" onclick="dzSelect(${i})">${l.hidden ? "(hidden) " : ""}${esc(dzLabel(l))}<span class="k">${esc(sub)}</span></div>`;
+    return `<div class="dzl${i === dzSel ? " sel" : ""}" draggable="true" data-i="${i}" title="Drag up or down to change what is in front"
+      onclick="dzSelect(${i})" ondragstart="dzDragStart(event, ${i})" ondragover="dzDragOver(event)" ondragleave="this.classList.remove('over')"
+      ondrop="dzDrop(event, ${i})">${l.hidden ? "(hidden) " : ""}${esc(dzLabel(l))}<span class="k">${esc(sub)}</span></div>`;
   }).join("");
 }
 function dzSelect(i) { dzSel = i; dzBoxes(); dzSide(); }
@@ -1383,12 +1703,10 @@ function dzProps() {
       `<label class="inline">${n} <input type="range" min="0" max="60" step="1" value="${Math.round(cr[j] * 100)}" onpointerdown="dzPush()" oninput="dzCrop(${j},this.value)"></label>`).join("");
     h += dzRange("Brightness", "brightness", 0.3, 1.8, 0.05, l.brightness ?? 1) + dzRange("Contrast", "contrast", 0.3, 1.8, 0.05, l.contrast ?? 1);
     h += `<label class="inline"><input type="checkbox" ${l.shadow ? "checked" : ""} onchange="dzSet('shadow',this.checked)"> Drop shadow</label>`;
+    h += `<label class="inline"><input type="checkbox" ${l.rim ? "checked" : ""} onchange="dzSet('rim',this.checked)"> Red edge glow (cut-outs)</label>`;
     h += `<label>Shape <select data-testid="dz-shape" onchange="dzSet('shape',this.value)">${[["", "As it is"], ["arch", "Arch"], ["circle", "Circle"], ["oval", "Oval"], ["rounded", "Rounded corners"], ["torn", "Torn paper"]].map(([v, t]) => `<option value="${v}"${(l.shape || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <div class="dzrow"><label class="inline"><input type="checkbox" ${l.frame_width ? "checked" : ""} onchange="dzSet('frame_width',this.checked ? 3 : 0)"> Frame line</label>
       ${l.frame_width ? `<input type="color" aria-label="Frame colour" value="${esc(l.frame_color || "#C9B48A")}" onchange="dzSet('frame_color',this.value.toUpperCase())">` : ""}</div>`;
-    if (["character", "background", "logo"].includes(l.kind) || l.slot === "background") h += `<div class="muted">In videos: stays still.</div>`;
-    else if (dzSz !== "9:16") h += `<div class="muted">In videos: switch to the tall size (9:16) to choose.</div>`;
-    else h += `<label>In videos <select onchange="dzSet('motion',this.value)">${[["none", "Still"], ["drift", "Drifts"], ["pulse", "Fades in and out"], ["flicker", "Flickers"]].map(([v, t]) => `<option value="${v}"${(l.motion || "none") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
   }
   if (l.type === "text") {
     const roles = (dzStyle && dzStyle.roles) || ["heading", "accent", "label", "quote"], fonts = (dzStyle && dzStyle.fonts) || {};
@@ -1398,12 +1716,8 @@ function dzProps() {
       + `<div class="dzrow">${["left", "center", "right"].map(a => `<button type="button" class="${(l.align || "left") === a ? "primary" : ""}" onclick="dzSet('align','${a}')">${a}</button>`).join("")}
          <select aria-label="Vertical position" onchange="dzSet('valign',this.value)">${["top", "middle", "bottom"].map(a => `<option${(l.valign || "top") === a ? " selected" : ""}>${a}</option>`).join("")}</select></div>
       <label class="inline"><input type="checkbox" ${l.upper ? "checked" : ""} onchange="dzSet('upper',this.checked)"> Capitals</label>
-      <label class="inline"><input type="checkbox" ${l.shadow !== false ? "checked" : ""} onchange="dzSet('shadow',this.checked)"> Shadow behind text</label>`;
-    const mo = (D && D.motion) || {}, tin = l.text_in || mo.text_in || (mo.text_fade === false ? "none" : "fade"), tfx = l.text_fx || (mo.glitch ? "glitch" : "none");
-    if (dzSz !== "9:16") h += `<div class="muted">In videos: switch to the tall size (9:16) to choose.</div>`;
-    else h += `<div class="muted">In videos (the text stays in place)</div>
-      <label>At the start <select data-testid="dz-text-in" onchange="dzSet('text_in',this.value)">${DZ_TEXT_IN.map(([v, t]) => `<option value="${v}"${tin === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label>All through <select data-testid="dz-text-fx" onchange="dzSet('text_fx',this.value)">${DZ_TEXT_FX.map(([v, t]) => `<option value="${v}"${tfx === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+      <label class="inline"><input type="checkbox" ${l.shadow !== false ? "checked" : ""} onchange="dzSet('shadow',this.checked)"> Shadow behind text</label>
+      <label class="inline"><input type="checkbox" ${l.texture ? "checked" : ""} onchange="dzSet('texture',this.checked)"> Textured lettering</label>`;
   }
   if (l.type === "rect") {
     h += dzRange("Round corners", "radius", 0, 200, 2, l.radius || 0)
@@ -1439,6 +1753,22 @@ function dzOrder(d) {
   if (j < 0 || j >= ls.length) return;
   dzPush(); [ls[dzSel], ls[j]] = [ls[j], ls[dzSel]]; dzSel = j; dzRender(); dzSide();
 }
+/* Drag a layer in the list (top of the list = in front) onto another to take its place. */
+function dzDragStart(e, i) { e.dataTransfer.setData("text/plain", String(i)); e.dataTransfer.effectAllowed = "move"; }
+function dzDragOver(e) { e.preventDefault(); e.currentTarget.classList.add("over"); }
+function dzDrop(e, to) {
+  e.preventDefault();
+  const from = parseInt(e.dataTransfer.getData("text/plain"), 10);
+  if (!Number.isNaN(from)) dzMoveLayer(from, to);
+}
+function dzMoveLayer(from, to) {
+  const ls = D.sizes[dzSz].layers;
+  if (from === to || from < 0 || to < 0 || from >= ls.length || to >= ls.length) { dzSide(); return; }
+  dzPush();
+  const [l] = ls.splice(from, 1);
+  ls.splice(to, 0, l);
+  dzSel = to; dzRender(); dzSide();
+}
 function dzDelete() { if (dzSel < 0) return; dzPush(); D.sizes[dzSz].layers.splice(dzSel, 1); dzSel = -1; dzRender(); dzSide(); }
 function dzAddText() {
   if (!D) return; dzPush();
@@ -1465,6 +1795,21 @@ function dzSwap() {
   const l = dzLayer(); if (!l) return;
   dzPickOpen(l.kind || "element", rel => { dzPush(); if (l.src || !l.slot) l.src = rel; else D.picks[l.slot] = rel; dzRender(); dzSide(); });
 }
+function dzChangeBackground() {                  // swaps (or adds) the picture at the back, from Media/Backgrounds
+  if (!D) return;
+  dzPickOpen("background", rel => {
+    dzPush();
+    let slot = "";
+    for (const lay of Object.values(D.sizes)) {
+      const l = lay.layers.find(x => x.type === "image" && x.kind === "background");
+      if (!l) lay.layers.unshift({ type: "image", slot: "background", kind: "background", label: "Background", x: 0, y: 0, w: lay.w, h: lay.h, fit: "cover" });
+      const bg = l || lay.layers[0];
+      if (bg.src || !bg.slot) bg.src = rel; else slot = bg.slot;
+    }
+    D.picks[slot || "background"] = rel;
+    dzRender(); dzSide();
+  });
+}
 function dzAddPicture() {
   if (!D) return;
   const kind = document.getElementById("dz-addkind").value, lay = D.sizes[dzSz];
@@ -1484,7 +1829,7 @@ async function dzSave() {
     document.getElementById("dz-status").textContent = "Saved to " + r.folder + ".";
     toast("Saved to " + r.folder); return;
   }
-  post.images = [{ rel_path: r.images["4:5"], filename: r.images["4:5"].split("/").pop(), why: "Designed in the post picture designer (tall version: " + r.images["9:16"] + ")" }];
+  post.images = [{ rel_path: r.images["4:5"], filename: r.images["4:5"].split("/").pop(), why: "Designed in the post picture designer" }];
   drawImages();
   document.getElementById("dz-status").textContent = "Saved to " + r.folder + ". It is now this post's picture.";
   toast("Saved to " + r.folder);
@@ -1497,6 +1842,386 @@ async function dzSaveLayout() {
   dzHideSaveLayout(); dzLayouts = await safe(() => api().design_layouts()) || dzLayouts; await dzOpen(); document.getElementById("dz-layout").value = D.layout;
   toast("Layout saved: " + r.path);
 }
+
+/* ---------- video layouts ---------- */
+const vl = {list: [], mood: "All", id: "", pics: [], lines: [], script: "", assets: {}, job: null, folder: "",
+  forPost: false, plan: null, planUsed: ""};
+const vlEl = id => document.getElementById("vl-" + id);
+async function vlAssets(kind) {
+  vl.assets[kind] = await safe(() => api().design_assets(kind)) || [];
+  return vl.assets[kind];
+}
+function vlOptions(rows, first) {
+  return `<option value="">${esc(first)}</option>` + rows.map(r => `<option value="${esc(r.rel_path)}">${esc((r.subpath ? r.subpath + " / " : "") + r.filename)}</option>`).join("");
+}
+const VL_CHOICES = {
+  move: [["still","Still"],["push","Zoom in"],["pull","Zoom out"],["pan_left","Pan left"],["pan_right","Pan right"],["rise","Move up"],["sink","Move down"],["tilt","Tilt"]],
+  enter: [["cut","Cut"],["flash","White flash"],["redflash","Red flash"],["fade","Melt in"],["black","From black"],["glitch","Glitch"],["shake","Shake"],["zoom","Punch zoom"],["blink","Blink open"]],
+  focus: [["full","Whole picture"],["fill","Fill the screen"],["face","Face"],["speak","Face, room for words"],["top","Top"],["middle","Middle"],["bottom","Bottom"],["left","Left"],["right","Right"]],
+  grade: [["colour","As drawn"],["mono","Black and white"],["redonly","Only red"],["cold","Cold"],["warm","Warm"],["blood","Blood"],["drain","Colour drains"],["bloom","Colour returns"]],
+  text: [["fade","Fade"],["slam","Slam"],["words","Word by word"],["letters","Letter by letter"],["drip","Dripping"],["rise","Float up"],["type","Typed"],["shiver","Shiver"],["strike","Struck through"],["glitch","Glitch"]],
+  colour: [["cream","Cream"],["blood","Red"],["gold","Gold"],["white","White"]],
+  accent: [["gold","Gold"],["blood","Red"],["white","White"],["cream","Cream"]],
+  at: [["top","Top"],["middle","Middle"],["bottom","Bottom"]],
+  pic: [...[0,1,2,3,4,5].map(i => [String(i), "Picture " + (i + 1)]), ["cover","Book cover"], ["black","Black screen"]],
+  line: [["","No words"], ...[0,1,2,3,4,5].map(i => [String(i), "Line " + (i + 1)])],
+  per_word: [["0.28","Quick"],["0.36","Normal"],["0.45","Slow"]]
+};
+const VL_FX = ["embers","ash","rain","snow","petals","dust","rays","spotlight","heartbeat","flicker","grain","scanlines","glitch","ghost","cracks","claws","drips","bars","split"];
+function vlSelect(kind, value, attrs, label) {
+  const rows = VL_CHOICES[kind], v = String(value === undefined || value === null ? rows[0][0] : value);
+  const all = rows.some(r => r[0] === v) ? rows : [...rows, [v, v]];
+  return `<label>${label}<select ${attrs}>${all.map(r => `<option value="${esc(r[0])}"${r[0] === v ? " selected" : ""}>${esc(r[1])}</option>`).join("")}</select></label>`;
+}
+function vlFxBoxes(on, attrs) {
+  return `<div class="vl-fx">${VL_FX.map(f => `<label><input type="checkbox" ${attrs} data-fx="${f}"${(on || []).includes(f) ? " checked" : ""} onchange="vlSetFx(this)">${f}</label>`).join("")}</div>`;
+}
+function vlEditStyle() {                               // one Edit button: the timeline, or the form for quote and talking styles
+  const layout = vl.list.find(l => l.id === vl.id);
+  if (!layout) return;
+  if (layout.script) vlEdit(); else vlTimeline();
+}
+async function vlEdit() {
+  const box = vlEl("editor");
+  if (!box.hidden) { box.hidden = true; return; }
+  const d = await safe(() => api().video_layout_get(vl.id));
+  if (!d) return;
+  vl.draft = JSON.parse(JSON.stringify(d));
+  vl.draft.name = vl.id.startsWith("own-") ? d.name : d.name + " (mine)";
+  box.hidden = false; vlEditDraw();
+}
+function vlEditDraw() {
+  const d = vl.draft, k = d.script;
+  const look = !k ? "" : `<div class="vl-scene"><b style="width:100%">All your lines</b>
+    ${vlSelect("grade", k.grade, 'data-k="grade" onchange="vlSetLook(this)"', "Colour mood")}
+    ${vlSelect("accent", k.accent, 'data-k="accent" onchange="vlSetLook(this)"', "Highlight colour")}
+    ${vlSelect("per_word", k.per_word, 'data-k="per_word" onchange="vlSetLook(this)"', "Reading speed")}
+    ${vlFxBoxes(k.fx, 'data-look="1"')}</div>`;
+  const scenes = d.scenes.map((s, i) => {
+    const at = kind => `data-i="${i}" data-k="${kind}" onchange="vlSet(this)"`;
+    const words = s.line === undefined || s.line === null ? "" :
+      vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("colour", s.colour, at("colour"), "Word colour") + vlSelect("at", s.at || "middle", at("at"), "Word position");
+    return `<div class="vl-scene"><b style="width:100%">${k ? "Ending" : "Scene " + (i + 1)}</b>
+      <label>Seconds<input class="txt" type="number" min="0.3" max="15" step="0.1" value="${s.seconds || 1.5}" ${at("seconds")}></label>
+      ${vlSelect("pic", s.pic, at("pic"), "Picture")}${vlSelect("focus", s.focus, at("focus"), "Framing")}${vlSelect("move", s.move, at("move"), "Movement")}
+      ${vlSelect("enter", s.enter, at("enter"), "Arrives with")}${vlSelect("grade", s.grade, at("grade"), "Colour mood")}
+      ${k ? "" : vlSelect("line", s.line === undefined ? "" : s.line, at("line"), "Words") + words}
+      ${vlFxBoxes(s.fx, `data-i="${i}"`)}
+      ${k ? "" : `<div class="vl-row"><button type="button" onclick="vlMove(${i}, -1)">Up</button><button type="button" onclick="vlMove(${i}, 1)">Down</button><button type="button" onclick="vlCopy(${i})">Duplicate</button><button type="button" onclick="vlDrop(${i})">Remove</button></div>`}
+    </div>`;
+  }).join("");
+  vlEl("editor").innerHTML = `<label>Name of your style<input class="txt" id="vl-name" maxlength="40" value="${esc(d.name)}" oninput="vl.draft.name = this.value"></label>
+    ${look}${scenes}<div class="vl-row"><button type="button" class="primary" data-testid="vl-save" onclick="vlSave()">Save as my style</button><button type="button" onclick="vlEl('editor').hidden = true">Close</button></div>`;
+}
+function vlSet(el) {
+  const s = vl.draft.scenes[el.dataset.i], k = el.dataset.k;
+  if (k === "seconds") s.seconds = Number(el.value);
+  else if (k === "line") { if (el.value === "") delete s.line; else s.line = Number(el.value); vlEditDraw(); }
+  else if (k === "pic") s.pic = isNaN(el.value) ? el.value : Number(el.value);
+  else s[k] = el.value;
+}
+function vlSetLook(el) { vl.draft.script[el.dataset.k] = el.dataset.k === "per_word" ? Number(el.value) : el.value; }
+function vlSetFx(el) {
+  const t = el.dataset.look ? vl.draft.script : vl.draft.scenes[el.dataset.i], set = new Set(t.fx || []);
+  el.checked ? set.add(el.dataset.fx) : set.delete(el.dataset.fx);
+  t.fx = [...set];
+}
+function vlMove(i, by) { const a = vl.draft.scenes, j = i + by; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; vlEditDraw(); }
+function vlCopy(i) { vl.draft.scenes.splice(i + 1, 0, JSON.parse(JSON.stringify(vl.draft.scenes[i]))); vlEditDraw(); }
+function vlDrop(i) { if (vl.draft.scenes.length < 2) { toast("A style needs at least one scene."); return; } vl.draft.scenes.splice(i, 1); vlEditDraw(); }
+async function vlSave() {
+  const r = await safe(() => api().video_layout_save(vl.draft));
+  if (!r) return;
+  vl.id = r.id; vl.mood = "All"; vlEl("editor").hidden = true;
+  await vlLoad(); toast("Saved to your styles");
+}
+async function vlDelete() {
+  if (!confirm("Delete this style of yours?")) return;
+  await safe(() => api().video_layout_delete(vl.id));
+  vl.id = ""; await vlLoad();
+}
+function vlStartHere() { vlEl("start").value = vlEl("player").currentTime.toFixed(1); }
+async function vlLoad() {
+  vl.list = await safe(() => api().video_layouts()) || [];
+  if (!vl.list.some(l => l.id === vl.id)) vl.id = vl.list.length ? vl.list[0].id : "";
+  for (const [el, kind, first] of [["cover", "cover", "No cover (use my last picture)"], ["back", "background", "One of your backgrounds (automatic)"]]) {
+    const keep = vlEl(el).value;
+    vlEl(el).innerHTML = vlOptions(await vlAssets(kind), first);
+    vlEl(el).value = keep;
+  }
+  await vlKind(); vlDraw(); vlChosen();
+  if (vl.plan) vlApplyPlan(); else vlPostNote();
+}
+async function vlKind() { vlEl("add").innerHTML = vlOptions(await vlAssets(vlEl("kind").value), "Add a picture..."); }
+function vlPick(id) {
+  vl.id = id; vlEl("editor").hidden = true; vlEl("tl").hidden = true; vl.tl = null; if (vlEl("beat").value === "-1") vlEl("beat").value = "2";
+  if (vlEl("beat").value === "-1") vlEl("beat").value = "2";
+  vlDraw();
+}
+function vlMood(m) { vl.mood = m; vlDraw(); }
+function vlDraw() {
+  const moods = ["All", ...new Set(vl.list.map(l => l.mood))];
+  vlEl("moods").innerHTML = moods.map(m => `<button type="button" aria-pressed="${m === vl.mood}" data-m="${esc(m)}" onclick="vlMood(this.dataset.m)">${esc(m)}</button>`).join("");
+  vlEl("cards").innerHTML = vl.list.filter(l => vl.mood === "All" || l.mood === vl.mood).map(l =>
+    `<button type="button" class="vl-card" aria-pressed="${l.id === vl.id}" data-id="${esc(l.id)}" onclick="vlPick(this.dataset.id)"><span>${esc(l.name)}</span><small>${esc(l.mood)}, ${l.script ? "length follows your words" : `about ${l.seconds} s`}</small><small>${esc(l.about)}</small></button>`).join("");
+  const layout = vl.list.find(l => l.id === vl.id);
+  vlEl("delete").hidden = !(layout && layout.own);
+  vlEl("lines").innerHTML = layout && layout.script
+    ? `<div class="muted">${layout.one_word ? "One sentence on each line. Each line gets the next picture, and words show one at a time. Put *stars* round names to colour them. Add your narration under Sound." : `One screen on each line. For speech, start with the name: <b>Mira: your words</b>. The first name uses picture 1, the second name picture 2. Put | where you want a pause. Up to 90 seconds.`}</div>
+       <textarea id="vl-script" data-testid="vl-script" rows="8" placeholder="${esc(layout.example)}" oninput="vl.script = this.value">${esc(vl.script)}</textarea>`
+    : (layout ? layout.hints : []).map((hint, i) =>
+    `<label>Line ${i + 1}<input class="txt" data-i="${i}" placeholder="${esc(hint)}" value="${esc(vl.lines[i] || "")}" oninput="vl.lines[this.dataset.i] = this.value"></label>`).join("");
+}
+function vlAdd(rel) {
+  if (!rel) return;
+  vl.pics.push({path: rel, face: null}); vlEl("add").value = ""; vlChosen();
+}
+function vlRemove(i) { vl.pics.splice(i, 1); vlChosen(); }
+function vlFace(ev, i) {
+  const r = ev.currentTarget.getBoundingClientRect();
+  vl.pics[i].face = [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height];
+  vlChosen();
+}
+function vlChosen() {
+  vlEl("chosen").innerHTML = vl.pics.map((p, i) => `<div class="vl-pic"><span>Picture ${i + 1}</span>
+    <div class="vl-face" onclick="vlFace(event, ${i})"><img alt="${esc(p.path.split("/").pop())}" src="${p.src || ""}">${p.face ? `<b style="left:${p.face[0] * 100}%;top:${p.face[1] * 100}%"></b>` : ""}</div>
+    <button type="button" onclick="vlRemove(${i})">Remove</button></div>`).join("");
+  vl.pics.forEach(async p => {
+    if (p.src === undefined) { p.src = ""; p.src = await safe(() => api().video_thumb(p.path)) || ""; vlChosen(); }
+  });
+}
+async function vlFile(kind) {
+  const r = await safe(() => api().video_pick_file(kind));
+  if (!r) return;
+  vlEl(kind).textContent = r.name;
+  if (kind === "audio") {
+    const src = await safe(() => api().video_audio_data());
+    vlEl("player").src = src || ""; vlEl("player").hidden = !src; vlEl("start").value = 0;
+    vlWave();
+  }
+}
+async function vlClear(kind) {
+  await safe(() => api().video_clear_file(kind)); vlEl(kind).textContent = "None";
+  if (kind === "audio") { vlEl("player").removeAttribute("src"); vlEl("player").hidden = true; vl.wave = null; if (vl.tl) vlTlDraw(); }
+}
+function vlStop() { if (vl.job) safe(() => api().chat_stop(vl.job)); }
+async function vlMake(preview) {
+  if (chatBusy) { toast("Wait for the current job to finish."); return; }
+  const layout = vl.list.find(l => l.id === vl.id);
+  if (!layout) return;
+  if (!vl.pics.length && !vlEl("cover").value) { toast("Add at least one picture."); return; }
+  const spec = {layout: vl.id, pictures: vl.pics.map(p => ({path: p.path, face: p.face})), cover: vlEl("cover").value,
+    backdrop: vlEl("back").value,
+    start: Number(vlEl("start").value) || 0, song_seconds: Number(vlEl("length").value) || 0, beat: Number(vlEl("beat").value), scenes: (!vlEl("tl").hidden && vl.tl) ? vl.tl.scenes : [], lines: layout.script ? vl.script.split("\n") : layout.hints.map((h, i) => vl.lines[i] || ""), cta: vlEl("cta").value};
+  chatBusy = true;
+  const r = await safe(() => api().video_layout_start(spec, preview));
+  if (!r) { chatBusy = false; return; }
+  vl.job = r.id; vlEl("stop").hidden = false; vlEl("open").hidden = true;
+  const st = vlEl("status");
+  const end = () => { chatBusy = false; vl.job = null; vlEl("stop").hidden = true; };
+  const tick = async () => {
+    const p = await safe(() => api().chat_poll(r.id));
+    if (!p) { end(); return; }
+    st.textContent = `${p.stage || "Working"}... ${p.seconds || 0} s`;
+    if (!p.done) { setTimeout(tick, 800); return; }
+    end();
+    if (p.error) { st.textContent = "Error: " + p.error; return; }
+    if (!p.path) { st.textContent = "Stopped."; return; }
+    if (preview) {
+      vlEl("video").src = await safe(() => api().video_preview_data(r.id)) || ""; vlEl("video").hidden = false;
+      st.textContent = "Preview (small and less smooth than the real one)." + (p.beat ? " " + p.beat + "." : "");
+    } else {
+      vl.folder = p.path.split("/").slice(0, -1).join("/"); vlEl("open").hidden = false;
+      st.textContent = `Made in ${p.seconds} s. ${p.beat ? p.beat + ". " : ""}Saved to ${p.path}`;
+      toast("Video saved");
+    }
+  };
+  tick();
+}
+
+/* ---------- timeline ---------- */
+Object.assign(vl, {tl: null, tlSel: -1, pps: 60, snap: true, wave: null});
+const vlChoice = (kind, v) => { const r = VL_CHOICES[kind].find(x => x[0] === String(v)); return r ? r[1] : String(v); };
+const vlSecs = s => Number(s.seconds) || 1.5;
+async function vlTimeline() {
+  const box = vlEl("tl");
+  if (!box.hidden) { box.hidden = true; vl.tl = null; if (vlEl("beat").value === "-1") vlEl("beat").value = "2"; return; }
+  const layout = vl.list.find(l => l.id === vl.id);
+  if (!layout) return;
+  const d = await safe(() => api().video_layout_get(vl.id));
+  if (!d) return;
+  vl.tl = {name: layout.own ? layout.name : layout.name + " (mine)", scenes: JSON.parse(JSON.stringify(d.scenes))};
+  vl.tlSel = 0; box.hidden = false; vlEl("editor").hidden = true; vlEl("beat").value = "-1";
+  vlTlDraw(); await vlWave();
+}
+async function vlWave() {
+  if (vlEl("audio").textContent === "None") { const had = !!vl.wave; vl.wave = null; if (vl.tl && had) vlTlDraw(); return; }   // nothing changed, so no second redraw
+  vl.wave = await safe(() => api().video_wave(Number(vlEl("start").value) || 0, Number(vlEl("length").value) || 0)) || null;
+  if (vl.tl) vlTlDraw();
+}
+function vlSnap(t) {
+  if (vl.snap && vl.wave && vl.wave.beats.length) {
+    const b = vl.wave.beats.reduce((a, x) => Math.abs(x - t) < Math.abs(a - t) ? x : a);
+    if (Math.abs(b - t) < .15) return b;
+  }
+  return Math.round(t * 10) / 10;
+}
+function vlTlDraw() {
+  const oldScroll = vlEl("tl").querySelector(".tl-scroll"), keepX = oldScroll ? oldScroll.scrollLeft : 0;
+  const pane = vlEl("tl").closest("#vl-left"), keepY = pane ? pane.scrollTop : 0;
+  const box = vlEl("tl"), sc = vl.tl.scenes, pps = vl.pps, L = 70, layout = vl.list.find(l => l.id === vl.id) || {hints: []};
+  const total = sc.reduce((a, s) => a + vlSecs(s), 0), wave = vl.wave ? vl.wave.seconds : 0, span = Math.max(total, wave);
+  let t = 0; const starts = sc.map(s => { const a = t; t += vlSecs(s); return a; });
+  const every = pps < 40 ? 10 : pps < 80 ? 5 : 2;
+  const ticks = Array.from({length: Math.ceil(span) + 1}, (_, k) => `<div class="tl-tick" style="left:${L + k * pps}px">${k % every === 0 ? `<span>${k}s</span>` : ""}</div>`).join("");
+  const clip = (i, cls, text) => `<div class="tl-clip ${cls}${i === vl.tlSel ? " sel" : ""}" data-i="${i}" title="${esc(text)}" style="left:${L + starts[i] * pps}px;width:${Math.max(14, vlSecs(sc[i]) * pps - 2)}px">${esc(text)}<div class="tl-h" ${cls === "words" ? "hidden" : ""}></div></div>`;
+  const pics = sc.map((s, i) => clip(i, "pic", `${i + 1}. ${vlChoice("pic", s.pic)}, ${vlChoice("move", s.move || "push")}`)).join("");
+  const words = sc.map((s, i) => (s.line === undefined || s.line === null) && !s.words ? "" :
+    clip(i, "words", s.words || vl.lines[s.line] || layout.hints[s.line] || "Line " + (s.line + 1))).join("");
+  const beats = vl.wave ? vl.wave.beats.map(b => `<i style="left:${L + b * pps}px"></i>`).join("") : "";
+  box.innerHTML = `<div class="tl-bar"><b>Timeline</b><label class="inline"><input type="checkbox" ${vl.snap ? "checked" : ""} onchange="vl.snap = this.checked"> Snap to the beat</label>
+      <label class="inline">Zoom <input type="range" min="25" max="160" value="${pps}" oninput="vl.pps = Number(this.value); vlTlDraw()"></label>
+      <span class="muted">${esc(Math.round(total * 10) / 10)} seconds${vl.wave && vl.wave.bpm ? `, song about ${vl.wave.bpm} beats a minute` : ""}</span>
+      <button type="button" onclick="vlTimeline()">Close</button></div>
+    <div class="tl-scroll"><div class="tl-inner" style="width:${L + span * pps + 40}px">
+      <div class="tl-row ruler">${ticks}</div>
+      <div class="tl-beats">${beats}</div>
+      <div class="tl-row"><div class="tl-label">Pictures</div>${pics}</div>
+      <div class="tl-row"><div class="tl-label">Words</div>${words}</div>
+      <div class="tl-row"><div class="tl-label">Sound</div>${vl.wave ? `<canvas id="tl-wave" width="${Math.round(wave * pps)}" height="40"></canvas>` : `<span class="muted" style="position:absolute;left:80px;top:14px">Choose music below to see it here.</span>`}</div>
+    </div></div>
+    <div id="tl-props"></div>
+    <div class="vl-row"><label>Name of your style<input class="txt" id="tl-name" maxlength="40" value="${esc(vl.tl.name)}" oninput="vl.tl.name = this.value"></label>
+      <button type="button" class="primary" data-testid="tl-save" onclick="vlTlSave()">Save as my style</button></div>`;
+  const cv = document.getElementById("tl-wave");
+  if (cv) {
+    const g = cv.getContext("2d"), pk = vl.wave.peaks; g.fillStyle = "#c8a45c";
+    for (let x = 0; x < cv.width; x++) { const h = Math.max(1, (pk[Math.floor(x / cv.width * pk.length)] || 0) * 38); g.fillRect(x, 20 - h / 2, 1, h); }
+  }
+  const newScroll = box.querySelector(".tl-scroll");
+  if (newScroll) newScroll.scrollLeft = keepX;                  // stay where you were
+  if (pane) pane.scrollTop = keepY;
+  vlTlProps();
+  if (pane) pane.scrollTop = keepY;
+}
+function vlTlProps() {
+  const el = document.getElementById("tl-props"), s = vl.tl.scenes[vl.tlSel], layout0 = vl.list.find(l => l.id === vl.id) || {hints: []};
+  if (!el) return;
+  if (!s) { el.innerHTML = '<div class="muted">Click a clip to change it. Drag its right edge to make it longer or shorter. Drag the clip to move it.</div>'; return; }
+  const at = k => `data-k="${k}" onchange="vlTlSet(this)"`;
+  const shown = s.words || (s.line === undefined || s.line === null ? "" : (vl.lines[s.line] || layout0.hints[s.line] || ""));
+  const words = !shown ? "" :
+    vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("colour", s.colour, at("colour"), "Word colour") + vlSelect("at", s.at || "middle", at("at"), "Word position");
+  el.innerHTML = `<div class="vl-scene"><b style="width:100%">Scene ${vl.tlSel + 1}</b>
+    <label style="width:100%">Words in this scene (type your own; leave empty for none)<textarea rows="2" data-testid="tl-words" oninput="vlTlWords(this)" onchange="setTimeout(vlTlDraw, 300)">${esc(shown)}</textarea></label>
+    <label>Seconds<input class="txt" type="number" min="0.3" max="15" step="0.1" value="${vlSecs(s)}" ${at("seconds")}></label>
+    ${vlSelect("pic", s.pic, at("pic"), "Picture")}${vlSelect("focus", s.focus, at("focus"), "Framing")}${vlSelect("move", s.move, at("move"), "Movement")}
+    ${vlSelect("enter", s.enter, at("enter"), "Arrives with")}${vlSelect("grade", s.grade, at("grade"), "Colour mood")}
+    ${vlSelect("line", s.line === undefined ? "" : s.line, at("line"), "Words")}${words}
+    ${s.pic === "black" ? "" : `<div id="tl-pos" style="width:100%"><b>Place the picture</b>
+      <div class="muted">Drag the picture to line it up. Zoom in first if it won't move. Movement still happens around this spot.</div>
+      <div class="vl-row"><div id="tl-frame" data-testid="tl-frame" style="width:216px;height:384px;overflow:hidden;position:relative;border:1px solid var(--gold);cursor:grab;touch-action:none;background:#000"><img id="tl-frameimg" alt="Scene picture" style="width:100%;height:100%;display:block;pointer-events:none"></div>
+      <div><label>Zoom<input type="range" min="1" max="3.5" step="0.05" value="${s.zoom || 1}" data-testid="tl-zoom" onchange="vlTlZoom(this.value)"></label>
+      <button type="button" onclick="vlTlReset()">Reset position</button></div></div></div>`}
+    ${vlFxBoxes(s.fx, `data-tl="1"`)}
+    <div class="vl-row"><button type="button" onclick="vlTlAdd()">Add scene after</button><button type="button" onclick="vlTlSplit()">Split in two</button><button type="button" onclick="vlTlCopy()">Duplicate</button><button type="button" onclick="vlTlDrop()">Remove</button></div></div>`;
+  vlTlFrame();
+  el.querySelectorAll("input[data-tl]").forEach(c => c.onchange = () => {
+    const set = new Set(s.fx || []); c.checked ? set.add(c.dataset.fx) : set.delete(c.dataset.fx); s.fx = [...set];
+  });
+}
+let vlFrameToken = 0;
+async function vlTlFrame() {
+  const s = vl.tl && vl.tl.scenes[vl.tlSel], img = document.getElementById("tl-frameimg");
+  if (!s || !img) return;
+  if (!vl.pics.length && !vlEl("cover").value) { vlFrameToken++; img.removeAttribute("src"); img.alt = "Add this scene's picture first (under Pictures)."; return; }
+  const token = ++vlFrameToken;
+  const r = await safe(() => api().video_frame({scene: s, pictures: vl.pics.map(p => ({path: p.path, face: p.face})),
+    cover: vlEl("cover").value, backdrop: vlEl("back").value}));
+  if (token !== vlFrameToken) return;
+  if (!r) { img.alt = "Add this scene's picture first (under Pictures)."; return; }
+  img.src = r.src; vl.frame = r;
+}
+function vlTlZoom(v) { vl.tl.scenes[vl.tlSel].zoom = Number(v); vlTlFrame(); }
+function vlTlReset() { const s = vl.tl.scenes[vl.tlSel]; delete s.pos; delete s.zoom; vlTlProps(); }
+document.addEventListener("pointerdown", ev => {
+  const box = vl.tl && ev.target.closest && ev.target.closest("#tl-frame");
+  if (!box || !vl.frame) return;
+  ev.preventDefault();
+  const s = vl.tl.scenes[vl.tlSel], img = document.getElementById("tl-frameimg");
+  if (vl.frame.win[0] > .97 && vl.frame.win[1] > .97) {
+    s.zoom = 1.6; toast("Zoomed in a little so there is room to move the picture. Now drag."); vlTlProps(); return;
+  }
+  const x0 = ev.clientX, y0 = ev.clientY, w = box.clientWidth, h = box.clientHeight, at = vl.frame.at.slice(), win = vl.frame.win.slice();
+  const move = e => { img.style.transform = `translate(${e.clientX - x0}px, ${e.clientY - y0}px)`; };
+  const up = e => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    const ux = (e.clientX - x0) / w, uy = (e.clientY - y0) / h;
+    s.pos = [Math.max(0, Math.min(1, at[0] - ux * win[0])), Math.max(0, Math.min(1, at[1] - uy * win[1]))];
+    img.style.transform = ""; vlTlFrame();
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+});
+function vlTlSet(el) {
+  const s = vl.tl.scenes[vl.tlSel], k = el.dataset.k;
+  if (k === "seconds") s.seconds = Math.max(.3, Math.min(15, Number(el.value) || 1.5));
+  else if (k === "line") { delete s.words; if (el.value === "") delete s.line; else s.line = Number(el.value); }
+  else if (k === "pic") s.pic = isNaN(el.value) ? el.value : Number(el.value);
+  else s[k] = el.value;
+  vlTlDraw();
+}
+function vlTlWords(el) {
+  const s = vl.tl.scenes[vl.tlSel], v = el.value.trim();
+  if (!v) { delete s.words; delete s.line; } else { s.words = v; if (!s.text) s.text = "fade"; }
+  const c = document.querySelector(`#vl-tl .tl-clip.words[data-i="${vl.tlSel}"]`);   // no redraw while typing
+  if (c) c.firstChild.textContent = v;
+}
+function vlTlAdd() { vl.tl.scenes.splice(vl.tlSel + 1, 0, {seconds: 1.5, pic: 0, focus: "full", move: "push", enter: "cut", grade: "colour", fx: []}); vl.tlSel++; vlTlDraw(); }
+function vlTlCopy() { vl.tl.scenes.splice(vl.tlSel + 1, 0, JSON.parse(JSON.stringify(vl.tl.scenes[vl.tlSel]))); vl.tlSel++; vlTlDraw(); }
+function vlTlSplit() {
+  const s = vl.tl.scenes[vl.tlSel]; if (vlSecs(s) < .8) { toast("Too short to split."); return; }
+  const half = Math.round(vlSecs(s) / 2 * 100) / 100, b = JSON.parse(JSON.stringify(s));
+  s.seconds = half; b.seconds = half; delete b.line; delete b.words; delete b.text; b.enter = "cut"; vl.tl.scenes.splice(vl.tlSel + 1, 0, b); vlTlDraw();
+}
+function vlTlDrop() {
+  if (vl.tl.scenes.length < 2) { toast("A style needs at least one scene."); return; }
+  vl.tl.scenes.splice(vl.tlSel, 1); vl.tlSel = Math.min(vl.tlSel, vl.tl.scenes.length - 1); vlTlDraw();
+}
+async function vlTlSave() {
+  const layout = vl.list.find(l => l.id === vl.id) || {hints: []};
+  const r = await safe(() => api().video_layout_save({name: vl.tl.name, scenes: vl.tl.scenes, lines: layout.hints}));
+  if (!r) return;
+  vlEl("tl").hidden = true; vl.tl = null; vl.id = r.id; vl.mood = "All"; vlEl("beat").value = "2";
+  await vlLoad(); toast("Saved to your styles");
+}
+document.addEventListener("pointerdown", ev => {
+  const el = vl.tl && ev.target.closest && ev.target.closest("#vl-tl .tl-clip");
+  if (!el) return;
+  ev.preventDefault();
+  const i = Number(el.dataset.i), s = vl.tl.scenes[i], x0 = ev.clientX, sec0 = vlSecs(s);
+  let start = 0; for (let k = 0; k < i; k++) start += vlSecs(vl.tl.scenes[k]);
+  const resize = ev.target.classList.contains("tl-h"), isWords = el.classList.contains("words");
+  let moved = false;
+  if (i !== vl.tlSel) { vl.tlSel = i; vlTlDraw(); }
+  const clipNow = () => document.querySelector(`#vl-tl .tl-clip.${isWords ? "words" : "pic"}[data-i="${i}"]`);
+  const move = e => {
+    const dx = e.clientX - x0;
+    if (Math.abs(dx) > 4) moved = true;
+    if (!moved || isWords) return;
+    if (resize) { s.seconds = Math.max(.3, Math.min(15, +(vlSnap(start + sec0 + dx / vl.pps) - start).toFixed(2))); vlTlDraw(); }
+    else { const c = clipNow(); if (c) { c.classList.add("drag"); c.style.transform = `translateX(${dx}px)`; } }
+  };
+  const up = e => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    if (moved && !resize && !isWords) {
+      const mid = start + sec0 / 2 + (e.clientX - x0) / vl.pps; let acc = 0, j = vl.tl.scenes.length - 1;
+      for (let k = 0; k < vl.tl.scenes.length; k++) { acc += vlSecs(vl.tl.scenes[k]); if (mid < acc) { j = k; break; } }
+      if (j !== i) { const [m] = vl.tl.scenes.splice(i, 1); vl.tl.scenes.splice(j, 0, m); vl.tlSel = j; }
+    }
+    if (moved) vlTlDraw();                                  // a plain click was already drawn on pointerdown
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+});
 </script>
 </body>
 </html>

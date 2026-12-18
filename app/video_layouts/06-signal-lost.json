@@ -1,0 +1,105 @@
+{
+ "id": "signal-lost",
+ "name": "Signal Lost",
+ "mood": "Horror",
+ "order": 6,
+ "about": "Broken-tape glitches, scan lines and words that will not hold still.",
+ "lines": [
+  "RECORDING FOUND",
+  "they are not human",
+  "RUN"
+ ],
+ "scenes": [
+  {
+   "seconds": 1.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "glitch",
+   "line": 0,
+   "text": "type",
+   "fx": [
+    "scanlines",
+    "grain"
+   ],
+   "colour": "white"
+  },
+  {
+   "seconds": 1.8,
+   "pic": 0,
+   "focus": "full",
+   "move": "pan_right",
+   "enter": "glitch",
+   "fx": [
+    "scanlines",
+    "glitch",
+    "grain"
+   ],
+   "grade": "cold"
+  },
+  {
+   "seconds": 1.0,
+   "pic": 1,
+   "focus": "face",
+   "move": "still",
+   "enter": "glitch",
+   "fx": [
+    "scanlines",
+    "glitch"
+   ],
+   "grade": "mono"
+  },
+  {
+   "seconds": 2.0,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "cut",
+   "line": 1,
+   "text": "glitch",
+   "fx": [
+    "scanlines",
+    "grain",
+    "glitch"
+   ],
+   "grade": "redonly",
+   "at": "bottom"
+  },
+  {
+   "seconds": 0.6,
+   "pic": 1,
+   "focus": "middle",
+   "move": "push",
+   "enter": "glitch",
+   "fx": [
+    "glitch",
+    "scanlines"
+   ],
+   "grade": "blood"
+  },
+  {
+   "seconds": 1.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "redflash",
+   "line": 2,
+   "text": "shiver",
+   "fx": [
+    "scanlines",
+    "glitch"
+   ],
+   "colour": "blood"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "glitch",
+   "fx": [
+    "scanlines"
+   ]
+  }
+ ]
+}

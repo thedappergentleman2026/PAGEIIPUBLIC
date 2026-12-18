@@ -119,15 +119,47 @@ class FakeOllama:
         self.requests = []
         self.reply = lambda body: ["Fake ", "answer."]
         self.delay = 0.0
+        self.models = ["fake-model", "other-model:7b"]       # what /api/tags lists
+        self.status = 200                                      # e.g. 500 to answer /api/chat with Ollama's error
+        self.error = "fake error"
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *a):
                 pass
 
+            def do_GET(self):
+                if self.path != "/api/tags":
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                body = json.dumps({"models": [{"name": m, "size": 5_400_000_000, "details": {"parameter_size": "9B"}}
+                                              for m in fake.models]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 fake.requests.append(body)
+                if fake.status != 200:
+                    data = json.dumps({"error": fake.error}).encode()
+                    self.send_response(fake.status)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                if body.get("stream") is False:             # one answer, not streamed (picture descriptions)
+                    data = json.dumps({"message": {"content": "".join(fake.reply(body))}, "done": True}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson")
                 self.end_headers()
@@ -167,7 +199,88 @@ def fake_ollama(_ollama_server):
     _ollama_server.requests.clear()
     _ollama_server.reply = lambda body: ["Fake ", "answer."]
     _ollama_server.delay = 0.0
+    _ollama_server.models = ["fake-model", "other-model:7b"]
+    _ollama_server.status = 200
+    _ollama_server.error = "fake error"
     return _ollama_server
+
+
+class FakeBuffer:
+    """Local HTTP server that answers like Buffer's API (GraphQL at /graphql, uploads at /uploads), so tests never post.
+    channels: what Buffer has connected. requests: (path, headers, body) of every request, newest last.
+    create_error: a message to answer createPost with (Buffer's MutationError). status: to answer every call with."""
+
+    def __init__(self):
+        self.reset()
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, obj):
+                body = json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                fake.requests.append((self.path, dict(self.headers), raw))
+                if self.headers.get("Authorization") != "Bearer " + fake.key:
+                    return self._send(401, {"error": "unauthorized"})
+                if fake.status != 200:
+                    return self._send(fake.status, {"error": "fake"})
+                if self.path == "/uploads":
+                    fake.uploads += 1
+                    return self._send(201, {"id": f"asset{fake.uploads}", "status": "ready", "size": len(raw)})
+                q = json.loads(raw)
+                text, var = q["query"], q.get("variables") or {}
+                if "organizations" in text:
+                    return self._send(200, {"data": {"account": {"organizations": [{"id": "org1", "name": "Sam Writer"}]}}})
+                if "channels(" in text:
+                    return self._send(200, {"data": {"channels": fake.channels}})
+                if "createPost" in text:
+                    inp = var["input"]
+                    fake.posts.append(inp)
+                    if fake.create_error:
+                        return self._send(200, {"data": {"createPost": {"message": fake.create_error}}})
+                    st = "draft" if inp.get("saveToDraft") else ("sending" if inp["mode"] == "shareNow" else "scheduled")
+                    return self._send(200, {"data": {"createPost": {"post": {"id": f"post{len(fake.posts)}", "status": st,
+                                                                              "dueAt": inp.get("dueAt")}}}})
+                if "post(input" in text:
+                    return self._send(200, {"data": {"post": {"id": var["id"], "status": "sent", "sentAt": "2026-12-18T00:00:00Z",
+                                                              "externalLink": "https://example.com/p/" + var["id"], "error": None}}})
+                return self._send(200, {"errors": [{"message": "unknown query"}]})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def reset(self):
+        self.key = "test-buffer-key-1234"
+        self.requests, self.posts, self.uploads = [], [], 0
+        self.status, self.create_error = 200, ""
+        self.channels = [{"id": "fb1", "service": "facebook", "name": "samwriter", "displayName": "Sam Writer", "isDisconnected": False},
+                         {"id": "ig1", "service": "instagram", "name": "samwriter", "displayName": "samwriter", "isDisconnected": False},
+                         {"id": "tt1", "service": "tiktok", "name": "samwriter", "displayName": "samwriter", "isDisconnected": True}]
+
+
+@pytest.fixture(scope="session")
+def _buffer_server():
+    f = FakeBuffer()
+    yield f
+    f.server.shutdown()
+
+
+@pytest.fixture
+def fake_buffer(_buffer_server, config):
+    """The fake Buffer, with the app pointed at it (key not saved yet: tests save it as you would)."""
+    _buffer_server.reset()
+    config["buffer_api_url"] = _buffer_server.url + "/graphql"
+    config["buffer_upload_url"] = _buffer_server.url + "/uploads"
+    return _buffer_server
 
 
 # ---------- workspace, config, database, Api ----------
@@ -192,7 +305,7 @@ def workspace(tmp_path, fixture_workspace):
 @pytest.fixture
 def config(workspace, fake_ollama, tmp_path, monkeypatch):
     cfg = {"ollama_url": fake_ollama.url, "model": "fake-model", "workspace_dir": str(workspace),
-           "describe_max_tokens": 50, "image_max_side": 128, "_base_dir": str(tmp_path),
+           "describe_max_tokens": 50, "image_max_side": 128, "_base_dir": str(tmp_path), "auto_describe": False,
            "starter_layouts_dir": str(Path(__file__).resolve().parent / "fixtures" / "layouts")}
     path = tmp_path / "config.json"
     path.write_text(json.dumps(cfg), encoding="utf-8")

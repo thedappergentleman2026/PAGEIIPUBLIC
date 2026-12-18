@@ -1,0 +1,94 @@
+{
+ "id": "character-reveal",
+ "name": "Character Reveal",
+ "mood": "Rising",
+ "order": 13,
+ "about": "Close details first, then the whole character.",
+ "lines": [
+  "Meet...",
+  "Their name",
+  "One line about them"
+ ],
+ "scenes": [
+  {
+   "seconds": 1.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "black",
+   "line": 0,
+   "text": "letters",
+   "fx": [
+    "dust"
+   ]
+  },
+  {
+   "seconds": 1.0,
+   "pic": 0,
+   "focus": "bottom",
+   "move": "pan_right",
+   "enter": "black",
+   "fx": [
+    "bars"
+   ],
+   "grade": "mono"
+  },
+  {
+   "seconds": 1.0,
+   "pic": 0,
+   "focus": "middle",
+   "move": "pan_left",
+   "enter": "cut",
+   "fx": [
+    "bars"
+   ],
+   "grade": "mono"
+  },
+  {
+   "seconds": 1.2,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "cut",
+   "fx": [
+    "bars",
+    "heartbeat"
+   ],
+   "grade": "redonly"
+  },
+  {
+   "seconds": 2.8,
+   "pic": 0,
+   "focus": "full",
+   "move": "pull",
+   "enter": "flash",
+   "line": 1,
+   "text": "slam",
+   "fx": [
+    "embers"
+   ],
+   "colour": "gold",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.4,
+   "pic": 0,
+   "focus": "top",
+   "move": "push",
+   "enter": "fade",
+   "line": 2,
+   "text": "words",
+   "fx": [
+    "embers"
+   ],
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

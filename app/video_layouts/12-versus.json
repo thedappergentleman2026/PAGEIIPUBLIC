@@ -1,0 +1,88 @@
+{
+ "id": "versus",
+ "name": "Versus",
+ "mood": "Slam",
+ "order": 12,
+ "about": "Two characters face off on a split screen.",
+ "lines": [
+  "Him",
+  "Her",
+  "Only one walks away"
+ ],
+ "scenes": [
+  {
+   "seconds": 1.6,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "shake",
+   "line": 0,
+   "text": "slam",
+   "colour": "blood",
+   "at": "bottom"
+  },
+  {
+   "seconds": 1.6,
+   "pic": 1,
+   "focus": "face",
+   "move": "push",
+   "enter": "shake",
+   "line": 1,
+   "text": "slam",
+   "colour": "gold",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.4,
+   "pic": 0,
+   "focus": "face",
+   "move": "push",
+   "enter": "flash",
+   "fx": [
+    "split",
+    "embers"
+   ],
+   "focus2": "face"
+  },
+  {
+   "seconds": 0.6,
+   "pic": 0,
+   "focus": "middle",
+   "move": "still",
+   "enter": "redflash",
+   "fx": [
+    "claws"
+   ]
+  },
+  {
+   "seconds": 0.6,
+   "pic": 1,
+   "focus": "middle",
+   "move": "still",
+   "enter": "flash",
+   "fx": [
+    "cracks"
+   ]
+  },
+  {
+   "seconds": 2.0,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 2,
+   "text": "words",
+   "fx": [
+    "embers",
+    "bars"
+   ]
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

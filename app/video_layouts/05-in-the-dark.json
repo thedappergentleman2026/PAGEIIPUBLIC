@@ -1,0 +1,95 @@
+{
+ "id": "in-the-dark",
+ "name": "Something In The Dark",
+ "mood": "Horror",
+ "order": 5,
+ "about": "A torch searches the picture while the light fails.",
+ "lines": [
+  "Did you hear that?",
+  "Don't turn around",
+  "Too late"
+ ],
+ "scenes": [
+  {
+   "seconds": 2.8,
+   "pic": 0,
+   "focus": "full",
+   "move": "still",
+   "enter": "black",
+   "line": 0,
+   "text": "fade",
+   "fx": [
+    "spotlight",
+    "grain"
+   ],
+   "grade": "cold",
+   "at": "bottom"
+  },
+  {
+   "seconds": 2.6,
+   "pic": 0,
+   "focus": "middle",
+   "move": "push",
+   "enter": "cut",
+   "fx": [
+    "spotlight",
+    "flicker",
+    "grain"
+   ],
+   "grade": "cold"
+  },
+  {
+   "seconds": 1.8,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 1,
+   "text": "shiver",
+   "fx": [
+    "grain"
+   ],
+   "colour": "white"
+  },
+  {
+   "seconds": 1.6,
+   "pic": 1,
+   "focus": "face",
+   "move": "push",
+   "enter": "blink",
+   "fx": [
+    "flicker",
+    "heartbeat"
+   ],
+   "grade": "redonly"
+  },
+  {
+   "seconds": 0.5,
+   "pic": 1,
+   "focus": "face",
+   "move": "push",
+   "enter": "redflash",
+   "fx": [
+    "glitch"
+   ],
+   "grade": "blood"
+  },
+  {
+   "seconds": 1.6,
+   "pic": "black",
+   "focus": "full",
+   "move": "push",
+   "enter": "cut",
+   "line": 2,
+   "text": "slam",
+   "colour": "blood"
+  },
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "black"
+  }
+ ]
+}

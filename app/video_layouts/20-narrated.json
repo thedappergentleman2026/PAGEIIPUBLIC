@@ -1,0 +1,42 @@
+{
+ "id": "narrated",
+ "name": "Narrated story",
+ "mood": "Narrated",
+ "order": 20,
+ "about": "One big word at a time over changing pictures, for your own voiceover.",
+ "example": "Meet *Mira*.\nShe thought the walls were there to protect her.\nThen her best friend disappeared.",
+ "script": {
+  "one_word": true,
+  "font": "label",
+  "accent": "gold",
+  "moves": [
+   "push",
+   "pull",
+   "pan_right",
+   "rise"
+  ],
+  "focus": [
+   "fill",
+   "speak"
+  ],
+  "enters": [
+   "flash",
+   "fade",
+   "zoom",
+   "glitch"
+  ],
+  "fx": [
+   "dust"
+  ],
+  "per_word": 0.34
+ },
+ "scenes": [
+  {
+   "seconds": 2.6,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

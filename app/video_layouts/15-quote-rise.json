@@ -1,0 +1,32 @@
+{
+ "id": "quote-rise",
+ "name": "Scene quote: rise up",
+ "mood": "Quotes and talk",
+ "order": 15,
+ "about": "Your scene with embers and a flash between screens.",
+ "example": "Type the line from your scene here.\nThen the next line.\nEnd on the one that stands up.",
+ "script": {
+  "moves": [
+   "rise",
+   "push"
+  ],
+  "grade": "warm",
+  "fx": [
+   "embers"
+  ],
+  "step": 0.14,
+  "per_word": 0.36,
+  "accent": "gold",
+  "punch": "gold",
+  "enter": "flash"
+ },
+ "scenes": [
+  {
+   "seconds": 3.0,
+   "pic": "cover",
+   "focus": "full",
+   "move": "pull",
+   "enter": "fade"
+  }
+ ]
+}

@@ -8,19 +8,31 @@ import os
 import shutil
 import threading
 import time
-from datetime import datetime
+import webbrowser
+from datetime import datetime, timezone
 from pathlib import Path
 from PIL import Image
 import db
 import workspace
 import search
+import ai_settings
 import chat
 import spoilers
 import workshop
 import posts
-import comfy
+import tease
+import post_memory
+import style_check
+import voice_layer
+import captions_layer
+import auto_describe
+import logger
+import requests
 import composer
+import video_plan
 import animate
+import reels
+import buffer_post
 
 Image.MAX_IMAGE_PIXELS = None
 IMAGE_EXT = workspace.IMAGE_EXT
@@ -95,8 +107,11 @@ class Api:
         self._log = []          # full record of the conversation, for Save
         self._chat_state = {}   # remembered between messages (who the conversation is about)
         self._current = None
+        self._video_files = {}  # sound and label files chosen on Video layouts
+        self._buffer_jobs = {}  # sends to Buffer (buffer_send / buffer_poll)
         self._mode = None       # 'voice' / 'business' / 'captions' / 'look' while a workshop is running
         self._opening = ""      # the workshop's first question
+        self._describer = auto_describe.Describer(config, self._busy)   # describes new pictures in the background
 
     def log_js_error(self, message):
         """Called by the window when something fails on its side, so it ends up in logs/errors.txt."""
@@ -147,9 +162,28 @@ class Api:
         return "data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()
 
     # ---------- overview / scan ----------
+    def _scan(self):
+        """Re-checks the workspace, then describes any new pictures in the background."""
+        r = workspace.scan(self._conn(), self._config)
+        self._describer.kick()
+        return r
+
+    def _busy(self):
+        """True while another AI job (chat, design, video) is running."""
+        return any(not j.get("done") for j in list(self._jobs.values()))
+
+    def describe_status(self):
+        """Polled by the window every few seconds (not logged: it would fill the log)."""
+        return self._describer.status()
+
+    @logged
+    def describe_new_pictures(self):
+        """Starts describing Pending pictures (the app also does this by itself after every scan)."""
+        return self._describer.kick()
+
     @logged
     def rescan(self):
-        r = workspace.scan(self._conn(), self._config)
+        r = self._scan()
         return r
 
     @logged
@@ -224,7 +258,7 @@ class Api:
                 i += 1
             shutil.copy2(src, target)
             added += 1
-        workspace.scan(self._conn(), self._config)
+        self._scan()
         return {"ok": True, "added": added, "rejected": rejected}
 
     @logged
@@ -248,7 +282,7 @@ class Api:
         if p.suffix.lower() != ".md":
             raise ValueError("Only .md files can be saved here")
         p.write_text(content, encoding="utf-8")
-        workspace.scan(self._conn(), self._config)
+        self._scan()
         return True
 
     # ---------- knowledge base templates ----------
@@ -303,7 +337,7 @@ class Api:
         if tid == "book":
             (dest.parent / "Chapters").mkdir(exist_ok=True)
         dest.write_text(text, encoding="utf-8")
-        workspace.scan(self._conn(), self._config)
+        self._scan()
         return {"ok": True, "path": self._rel(dest)}
 
     # ---------- books and spoilers ----------
@@ -346,7 +380,7 @@ class Api:
         p = self._safe(r["file"])
         p.write_text(spoilers.set_front_matter(p.read_text(encoding="utf-8"),
                                                {"status": status, "released_up_to": upto}), encoding="utf-8")
-        workspace.scan(self._conn(), self._config)
+        self._scan()
         return {"ok": True}
 
     @logged
@@ -361,7 +395,7 @@ class Api:
         if p.suffix.lower() != ".md" or "Knowledge Base" not in p.relative_to(self._ws).parts[:1]:
             return {"ok": False, "error": "Not a Knowledge Base file."}
         p.write_text(spoilers.set_front_matter(p.read_text(encoding="utf-8"), {"release_date": date_text}), encoding="utf-8")
-        workspace.scan(self._conn(), self._config)
+        self._scan()
         return {"ok": True}
 
     # ---------- drafts to check ----------
@@ -387,7 +421,7 @@ class Api:
         if n >= len(blocks) or blocks[n][3] != expected_text:
             return {"ok": False, "error": "The file changed since this list was loaded. Press Refresh and try again."}
         p.write_text(spoilers.approve_draft(t, n), encoding="utf-8")
-        workspace.scan(self._conn(), self._config)
+        self._scan()
         return {"ok": True}
 
     # ---------- create a post (from the Chat) ----------
@@ -422,7 +456,35 @@ class Api:
             messages, info = posts.caption_turn(self._config, conn, idea, platform)
         finally:
             conn.close()
-        return self._start_job(messages, info)
+        return self._start_job(messages, info, check_repeat=True, idea=idea)
+
+    # ---------- release tease lines ----------
+    @logged
+    def tease_chapters(self):
+        conn = self._conn()
+        try:
+            return tease.chapters(conn, self._config)
+        finally:
+            conn.close()
+
+    @logged
+    def tease_suggest_start(self, book, ch, note=""):
+        """The model suggests tease lines from the chapter's notes. Poll with chat_poll; the lines come back as 'lines'."""
+        self._check_free()
+        conn = self._conn()
+        try:
+            messages, info = posts.tease_turn(self._config, conn, str(book), str(ch), note)
+        finally:
+            conn.close()
+        return self._start_job(messages, info, tease=True)
+
+    @logged
+    def tease_save(self, book, ch, line):
+        return tease.save(self._config, str(book), str(ch), line)
+
+    @logged
+    def tease_delete(self, book, ch, line):
+        return tease.delete(self._config, str(book), str(ch), line)
 
     @logged
     def post_images_start(self, idea):
@@ -440,36 +502,158 @@ class Api:
         r["candidates"] = candidates
         return r
 
-    @logged
-    def element_prompt_start(self, idea):
-        """Qwen writes a prompt for one new decor element (never characters or backgrounds)."""
-        if not (idea or "").strip():
-            raise ValueError("The post idea is empty.")
-        self._check_free()
-        messages, info = comfy.element_prompt_turn(self._config, idea)
-        return self._start_job(messages, info, element_prompt=True)
-
-    @logged
-    def element_generate_start(self, prompt):
-        """Unloads Qwen, then ComfyUI makes the element. Poll with chat_poll; Stop with chat_stop."""
-        prompt = comfy.clean_prompt(prompt)
-        if not prompt:
-            raise ValueError("Write or generate the element prompt first.")
-        self._check_free()
-        comfy.workflow_path(self._config)            # a missing workflow is reported straight away
-        job_id = str(int(time.time() * 1000))
-        job = {"text": "", "thinking": "", "done": False, "error": "", "cancel": False, "info": {}, "message": "",
-               "stats": None, "cut": False, "recorded": True, "stage": "Starting", "path": "", "started": time.time()}
-        self._jobs[job_id] = job
-        self._current = job_id
-        threading.Thread(target=comfy.run_generate, args=(job, self._config, prompt), daemon=True).start()
-        return {"id": job_id}
-
     # ---------- composer (post picture) ----------
     @logged
     def design_layouts(self):
         return [{"id": l["id"], "name": l.get("name", l["id"]), "when": l.get("when", ""), "own": l.get("own", False),
                  "sizes": list(l["sizes"])} for l in composer.load_layouts(self._config)]
+
+    # ---------- Settings: AI model ----------
+    @logged
+    def models_list(self):
+        """The models Ollama has on this computer, and the one the app uses."""
+        url = self._config.get("ollama_url", "http://localhost:11434")
+        current = self._config.get("model", "")
+        try:
+            r = requests.get(url + "/api/tags", timeout=5)
+            r.raise_for_status()
+            models = [{"name": m.get("name") or m.get("model"), "size_gb": round((m.get("size") or 0) / 1e9, 1),
+                       "params": (m.get("details") or {}).get("parameter_size", "")}
+                      for m in r.json().get("models", []) if m.get("name") or m.get("model")]
+        except Exception as e:
+            log.warning("Ollama model list failed: %s", e)
+            return {"ok": False, "url": url, "current": current, "models": [],
+                    "error": f"Ollama isn't answering at {url}. Start Ollama (Start menu), then press Refresh."}
+        models.sort(key=lambda m: m["name"].lower())
+        return {"ok": True, "url": url, "current": current, "models": models,
+                "installed": any(m["name"] == current for m in models)}
+
+    @logged
+    def model_set(self, name):
+        """Use this model from now on (saved in config.json). The model in use is unloaded first."""
+        self._check_free()
+        listed = self.models_list()
+        if not listed["ok"]:
+            raise ValueError(listed["error"])
+        if name not in {m["name"] for m in listed["models"]}:
+            raise ValueError(f"'{name}' is not one of the models Ollama has. Press Refresh.")
+        if name != self._config.get("model"):
+            try:
+                chat.unload_model(self._config)
+            except Exception:
+                log.warning("Could not unload the old model", exc_info=True)
+            db.save_settings(self._config, {"model": name})
+        return {"ok": True, "model": name}
+
+    # ---------- Settings: AI settings for each job, CPU cores ----------
+    @logged
+    def ai_settings_get(self):
+        return ai_settings.page(self._config)
+
+    @logged
+    def ai_settings_save(self, updates):
+        """Saves the boxes (checked first). Used from the next AI job on."""
+        values = ai_settings.clean(updates, self._config)
+        db.save_settings(self._config, values)
+        return ai_settings.page(self._config)
+
+    # ---------- Posting through Buffer (see buffer_post.py) ----------
+    @logged
+    def buffer_settings(self):
+        """Whether a key is saved (the key itself never goes back to the window)."""
+        k = buffer_post.key(self._config)
+        return {"has_key": bool(k), "ends": k[-4:] if len(k) > 8 else ""}
+
+    def buffer_key_save(self, key):
+        """Not @logged on purpose: the key must never be written to the log."""
+        log.info("buffer_key_save (key not logged)")
+        key = (key or "").strip()
+        if any(ch.isspace() for ch in key):
+            raise ValueError("The key has a space in it. Copy it again from Buffer.")
+        db.save_settings(self._config, {"buffer_api_key": key})
+        return self.buffer_settings()
+
+    @logged
+    def buffer_check(self):
+        """Your Buffer organisation and which of Facebook, Instagram and TikTok are connected."""
+        try:
+            return {"ok": True, **buffer_post.connection(self._config)}
+        except buffer_post.BufferError as e:
+            return {"ok": False, "error": str(e)}
+
+    @logged
+    def buffer_videos(self):
+        """Your latest made videos (Output/Videos), newest first."""
+        found = sorted((self._ws / "Output" / "Videos").glob("*/*.mp4"), key=lambda f: f.stat().st_mtime, reverse=True)
+        return [{"path": f.relative_to(self._ws).as_posix(), "name": f.parent.name} for f in found[:15]]
+
+    @logged
+    def buffer_send(self, post, plan):
+        """Saves the post, then sends it to Buffer in the background. Poll with buffer_poll.
+        plan: {when: 'now'|'schedule'|'draft', due_at: UTC ISO time (schedule), items: [{platform, kind, video}]}"""
+        post, plan = post or {}, plan or {}
+        when = plan.get("when")
+        if when not in ("now", "schedule", "draft"):
+            raise ValueError("Choose when: post now, schedule or save as a Buffer draft.")
+        due_at = ""
+        if when == "schedule":
+            try:
+                due = datetime.fromisoformat(str(plan.get("due_at") or "").replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Pick a date and time to schedule it.")
+            if due.tzinfo is None or due.timestamp() < time.time() + 60:
+                raise ValueError("The scheduled time has to be in the future.")
+            due_at = due.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        if not buffer_post.key(self._config):
+            raise ValueError("No Buffer key yet. Add it in Settings > Buffer.")
+        captions = {p: (t or "").strip() for p, t in (post.get("captions") or {}).items()}
+        items = []
+        for it in plan.get("items") or []:
+            p, kind = it.get("platform"), it.get("kind")
+            if p not in buffer_post.PLATFORMS:
+                continue
+            if not captions.get(p):
+                raise ValueError(f"Write the {p} caption first.")
+            if kind == "video":
+                if not it.get("video"):
+                    raise ValueError(f"Choose the video for {p}.")
+                self._safe(it["video"])                    # inside your workspace and there
+                items.append({"platform": p, "kind": "video", "video": it["video"]})
+            else:
+                if not (post.get("image") or {}).get("rel_path"):
+                    raise ValueError(f"The post has no picture yet for {p}: design or pick one first.")
+                items.append({"platform": p, "kind": "picture"})
+        if not items:
+            raise ValueError("Tick at least one of Facebook, Instagram or TikTok.")
+        saved = posts.save_post(self._config, post)
+        folder = self._ws / Path(saved).parent
+        image_rel = (post.get("image") or {}).get("rel_path", "")
+        job_id = "b" + str(int(time.time() * 1000))
+        job = {"done": False, "error": "", "stage": "Starting", "results": [], "folder": Path(saved).parent.as_posix()}
+        self._buffer_jobs[job_id] = job
+        threading.Thread(target=buffer_post.send, args=(self._config, folder, captions, image_rel, items, when,
+                                                         due_at, job), daemon=True).start()
+        return {"id": job_id, "path": saved}
+
+    def buffer_poll(self, job_id):
+        """Not logged (asked every second while sending)."""
+        j = self._buffer_jobs.get(job_id)
+        if not j:
+            raise ValueError("That send is not running.")
+        return dict(j)
+
+    @logged
+    def buffer_status(self, folder):
+        """Asks Buffer again for the status of everything sent from this post (folder inside the workspace)."""
+        return buffer_post.refresh(self._config, self._safe(folder))
+
+    @logged
+    def youtube_open(self, video):
+        """YouTube Shorts are uploaded by hand: opens the video's folder and YouTube Studio."""
+        if video:
+            self.open_in_explorer(str(Path(video).parent.as_posix()))
+        webbrowser.open("https://studio.youtube.com")
+        return True
 
     # ---------- Layouts tab ----------
     @logged
@@ -518,21 +702,35 @@ class Api:
         return composer.preview_design(composer.get_layout(self._config, layout_id), self._picks_for_gallery())
 
     @logged
-    def design_start(self, idea):
-        """The AI chooses the layout, pictures and words. Poll with chat_poll; 'design' arrives when done."""
+    def design_start(self, idea, chosen=None, again=None):
+        """The AI chooses the layout, pictures and words, and plans the video (template, pictures, words).
+        chosen: a picture you already picked for the post (it goes into the design). again: the last design
+        ({"layout", "pictures", "video"}) when you ask it to choose again: the new one is clearly different.
+        Poll with chat_poll; 'design' arrives when done."""
         if not (idea or "").strip():
             raise ValueError("The post idea is empty.")
         self._check_free()
-        layouts = composer.shortlist_layouts(idea, composer.layouts_for_ai(self._config))
+        idea = composer.clean_idea(self._config, idea) or idea
+        chosen = chosen if composer.kind_of(chosen) else None
+        again = again if isinstance(again, dict) else None
+        pool = composer.layouts_for_ai(self._config)
+        if again and len(pool) > 1:                 # choose again: never the same layout
+            pool = [l for l in pool if l["id"] != again.get("layout")] or pool
+        layouts = composer.shortlist_layouts(idea, pool, kind=composer.kind_of(chosen),
+                                             recent=composer.recent_layouts(self._config), mix=composer.MIX)
+        videos = video_plan.templates(self._config, again.get("video") if again else None)
+        avoid = {"pictures": [str(x) for x in again.get("pictures") or []]} if again else None
         conn = self._conn()
         try:
-            cands = composer.compose_candidates(conn, self._config, idea, layouts)
+            cands = composer.compose_candidates(conn, self._config, idea, layouts, chosen,
+                                                avoid=set(avoid["pictures"]) if avoid else ())
         finally:
             conn.close()
         if not any(cands.values()):
             return {"id": None, "error": "No approved pictures to use. Approve image descriptions in Review descriptions first."}
-        messages, info = composer.compose_turn(self._config, idea, layouts, cands)
-        return self._start_job(messages, info, compose={"layouts": layouts, "cands": cands})
+        messages, info = composer.compose_turn(self._config, idea, layouts, cands, chosen, videos, avoid)
+        return self._start_job(messages, info, compose={"layouts": layouts, "cands": cands, "chosen": chosen,
+                                                        "videos": videos})
 
     @logged
     def design_new(self, layout_id, picks=None, texts=None):
@@ -580,20 +778,130 @@ class Api:
         return {"roles": composer.ROLES, "colours": composer.colours(self._config),
                 "fonts": {k: v.name for k, v in composer.font_files(self._config).items()}}
 
+    # ---------- video layouts ----------
     @logged
-    def video_start(self, design, title=""):
-        """Makes the moving tall video (characters stay still). Poll with chat_poll; Stop with chat_stop."""
-        if "9:16" not in (design or {}).get("sizes", {}):
-            raise ValueError("This design has no tall (9:16) version.")
+    def video_layouts(self):
+        out = []
+        for d in reels.load_layouts(self._config):
+            count = 1 + max((s.get("line", -1) for s in d.get("scenes") or []), default=-1)
+            hints = (d.get("lines") or []) + [""] * count
+            out.append({"id": d["id"], "name": d.get("name", d["id"]), "mood": d.get("mood", "Yours"),
+                        "about": d.get("about", ""), "hints": hints[:count],
+                        "script": bool(d.get("script")), "own": d["id"].startswith("own-"),
+                        "one_word": bool((d.get("script") or {}).get("one_word")), "example": d.get("example", ""),
+                        "seconds": round(sum(float(s.get("seconds", 1.5)) for s in d.get("scenes") or []), 1)})
+        return out
+
+    @logged
+    def video_layout_get(self, layout_id):
+        return next((d for d in reels.load_layouts(self._config) if d["id"] == layout_id), None)
+
+    @logged
+    def video_layout_save(self, layout):
+        return {"id": reels.save_layout(self._config, layout)}
+
+    @logged
+    def video_layout_delete(self, layout_id):
+        reels.delete_layout(self._config, layout_id)
+        return True
+
+    @logged
+    def video_audio_data(self):
+        """The chosen song, so it can be played in the window to find a starting point."""
+        f = Path(self._video_files.get("audio", ""))
+        if not f.is_file() or f.stat().st_size > 30_000_000:
+            return ""
+        kind = {".mp3": "mpeg", ".wav": "wav", ".m4a": "mp4", ".ogg": "ogg", ".flac": "flac"}.get(f.suffix.lower(), "mpeg")
+        return f"data:audio/{kind};base64," + base64.b64encode(f.read_bytes()).decode()
+
+    @logged
+    def video_wave(self, start=0, length=0):
+        """The shape of the chosen song and where its beats fall, for the timeline."""
+        f = self._video_files.get("audio", "")
+        if not f:
+            return None
+        ff = animate.ffmpeg_path()
+        start = max(0.0, float(start or 0))
+        left = max(0.0, reels.audio_seconds(ff, f) - start)
+        length = min(90.0, float(length) if length else 90.0, left)
+        if length < .5:
+            return None
+        try:
+            bpm, beats = reels.find_beats(ff, f, start, length)
+        except ValueError:
+            bpm, beats = 0, []
+        return {"seconds": round(length, 2), "peaks": reels.wave_peaks(ff, f, start, length),
+                "bpm": round(bpm), "beats": [round(t, 3) for t, _ in beats]}
+
+    @logged
+    def video_frame(self, spec):
+        """A picture of one scene, for placing the photo by dragging it."""
+        def full(rel):
+            return str(self._safe(rel)) if rel else ""
+        clean = {"scene": spec.get("scene") or {}, "cover": full(spec.get("cover")), "backdrop": full(spec.get("backdrop")),
+                 "pictures": [{"path": full(x.get("path")), "face": x.get("face")} for x in spec.get("pictures") or []]}
+        jpg, last = reels.still(self._config, clean)
+        return {"src": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(), "win": [last[0], last[1]],
+                "at": [last[2], last[3]]}
+
+    @logged
+    def video_thumb(self, rel):
+        """A picture to click the face on. Unlike the library list, very large art is shown too."""
+        return self._thumb(self._safe(rel), 320)
+
+    @logged
+    def video_pick_file(self, kind):
+        """Choose the sound file. The path is kept here, the window gets the name."""
+        import webview
+        dlg = getattr(webview, "FileDialog", None)
+        mode = dlg.OPEN if dlg is not None else webview.OPEN_DIALOG
+        types = (("Sound files (*.mp3;*.wav;*.m4a;*.ogg;*.flac)", "All files (*.*)") if kind == "audio"
+                 else ("Audacity labels (*.txt)", "All files (*.*)"))
+        chosen = _window.create_file_dialog(mode, file_types=types)
+        if not chosen:
+            return None
+        self._video_files[kind] = str(chosen[0])
+        return {"name": Path(chosen[0]).name}
+
+    @logged
+    def video_clear_file(self, kind):
+        self._video_files.pop(kind, None)
+        return True
+
+    @logged
+    def video_layout_start(self, spec, preview=False):
+        """Makes a video from a layout. Poll with chat_poll; Stop with chat_stop."""
+        def full(rel):
+            return str(self._safe(rel)) if rel else ""
+        clean = {"layout": spec.get("layout"), "lines": [str(x) for x in spec.get("lines") or []],
+                 "cta": str(spec.get("cta") or ""), "cover": full(spec.get("cover")),
+                 "backdrop": full(spec.get("backdrop")),
+                 "pictures": [{"path": full(x.get("path")), "face": x.get("face")} for x in spec.get("pictures") or []],
+                 "audio": self._video_files.get("audio", ""), "labels": "",
+                 "start": float(spec.get("start") or 0), "length": float(spec.get("song_seconds") or 0),
+                 "beat": int(spec.get("beat") or 0), "scenes": spec.get("scenes") or []}
         self._check_free()
-        animate.ffmpeg_path()                        # a missing video tool is reported straight away
+        animate.ffmpeg_path()
         job_id = str(int(time.time() * 1000))
         job = {"text": "", "thinking": "", "done": False, "error": "", "cancel": False, "info": {}, "message": "",
                "stats": None, "cut": False, "recorded": True, "stage": "Starting", "path": "", "started": time.time()}
         self._jobs[job_id] = job
         self._current = job_id
-        threading.Thread(target=animate.run_job, args=(job, self._config, design, title), daemon=True).start()
+        threading.Thread(target=reels.run_job, args=(job, self._config, clean, bool(preview)), daemon=True).start()
         return {"id": job_id}
+
+    @logged
+    def video_preview_data(self, job_id):
+        j = self._jobs.get(job_id)
+        if not j or not j["done"] or not j.get("path"):
+            return ""
+        return "data:video/mp4;base64," + base64.b64encode(self._safe_preview(j["path"]).read_bytes()).decode()
+
+    def _safe_preview(self, rel):
+        p = (self._ws / rel).resolve()                  # previews live in .app_data, which _safe() refuses
+        if db.app_data_path(self._config).resolve() / "previews" != p.parent:
+            raise ValueError("Not a preview")
+        return p
 
     @logged
     def design_save(self, design, title=""):
@@ -652,23 +960,48 @@ class Api:
             self._history = self._history + [{"role": "user", "content": j["message"]},
                                              {"role": "assistant", "content": j["text"]}]
             self._log.append({"you": j["message"], "assistant": j["text"]})
+        if j["done"] and j.get("check_repeat") and "repeat" not in j and not j["error"]:
+            try:
+                j["text"] = post_memory.drop_greeting(j["text"], j.get("idea", ""))
+                j["repeat"] = post_memory.repeats(self._config, j["text"])
+            except Exception:
+                log.exception("Could not check the caption against saved posts")
+                j["repeat"] = ""
+        if j["done"] and "style" not in j and not j["error"] and j["text"].strip():
+            j["style"] = ""             # stock-phrase warning for writing answers in chat (the post panel has its own)
+            try:
+                if not j.get("check_repeat") and not (j.get("info") or {}).get("mode") and (
+                        voice_layer.is_writing(j.get("message", "")) or captions_layer.is_caption(j.get("message", ""))):
+                    w = style_check.warning(j["text"], self._config)
+                    j["style"] = w + " Say it in your own words, or ask me to rewrite it." if w else ""
+            except Exception:
+                log.exception("Could not check the answer for stock phrases")
+        if j["done"] and j.get("tease") and "lines" not in j and not j["error"]:
+            j["lines"] = tease.parse(j["text"])
         if j["done"] and j.get("candidates") is not None and "picks" not in j:
             j["picks"] = posts.parse_picks(j["text"], j["candidates"], j["max_images"])
         if j["done"] and j.get("save_kind") and not j.get("saved") and j["text"].strip() and not j["error"]:
             try:
                 j["saved"], j["backup"] = workshop.save_draft(self._config, j["save_kind"], j["text"])
-                workspace.scan(self._conn(), self._config)
+                self._scan()
             except Exception as e:
                 log.exception("Could not save the workshop draft")
                 j["error"] = f"Could not save the draft: {e}"
         if j["done"] and j.get("compose") and "design" not in j and not j["error"]:
-            j["design"], j["used_ai"] = composer.parse_compose(j["text"], j["compose"]["layouts"], j["compose"]["cands"])
-        if j["done"] and j.get("element_prompt") and not j.get("cleaned"):
-            j["text"], j["cleaned"] = comfy.clean_prompt(j["text"]), True
+            j["design"], j["used_ai"] = composer.parse_compose(j["text"], j["compose"]["layouts"], j["compose"]["cands"],
+                                                               j["compose"].get("chosen"), self._config,
+                                                               j["compose"].get("videos"))
+            if j["used_ai"]:
+                composer.remember_layout(self._config, j["design"]["layout"])     # so the next design picks another
+            try:                                                # the AI's own answer, to check a bad design
+                (logger.LOG_DIR / "last_compose_reply.txt").write_text(j["text"], encoding="utf-8")
+            except OSError:
+                pass
         return {"text": j["text"], "thinking": j["thinking"], "done": j["done"], "error": j["error"],
                 "stats": j["stats"], "cut": j["cut"], "saved": j.get("saved", ""), "backup": j.get("backup", ""),
-                "picks": j.get("picks"), "candidates": j.get("candidates"),
-                "stage": j.get("stage", ""), "path": j.get("path", ""),
+                "picks": j.get("picks"), "candidates": j.get("candidates"), "repeat": j.get("repeat", ""),
+                "lines": j.get("lines"), "style": j.get("style", ""),
+                "stage": j.get("stage", ""), "path": j.get("path", ""), "beat": j.get("beat", ""),
                 "design": j.get("design"), "used_ai": j.get("used_ai"),
                 "seconds": j.get("seconds", round(time.time() - j["started"]) if j.get("started") else None)}
 
@@ -719,8 +1052,9 @@ class Api:
         messages = workshop.write_up_messages(self._mode, transcript, self._config)
         chat.log_prompt(messages)
         info = {"tokens": chat._tokens(messages), "think": False,
-                "n_pred": int(self._config.get("workshop_write_tokens", 1200)),
-                "num_ctx": int(self._config.get("workshop_num_ctx", 8192)), "temperature": 0.3,
+                "n_pred": ai_settings.get(self._config, "workshop_write_tokens"),
+                "num_ctx": ai_settings.get(self._config, "workshop_num_ctx"),
+                "temperature": ai_settings.get(self._config, "workshop_temperature"),
                 "notes": [], "notices": [], "sources": [], "how": "write-up", "mode": self._mode,
                 "read_seconds": int(chat._tokens(messages) / float(self._config.get("read_tokens_per_sec", 20)))}
         job_id = str(int(time.time() * 1000))

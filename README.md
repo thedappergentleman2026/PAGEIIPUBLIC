@@ -1,28 +1,30 @@
 # Social Content App for authors
 
 A desktop app that helps an author plan and make social media posts from their own material, using a local AI model
-on their own computer (nothing is sent to the internet).
+on their own computer (nothing is sent to the internet, except posts you publish through Buffer).
 
 - **Knowledge Base:** your books, chapters, characters and world notes as Markdown files. The chat finds the right notes
   for each question, and holds back spoilers until a chapter is released
 - **Media library:** backgrounds, characters, covers, emblems and decorations; the AI writes a description of each picture
   for you to check, so it can pick the right ones
 - **Chat, ideas and captions** in your own voice (Voice, Business, Caption and Brand look workshops)
-- **Post pictures:** 10 plain starter layouts in two sizes (4:5 feed and 9:16 tall), a designer to change anything,
-  and your own layouts; short looping videos with particles and text effects for Reels, Shorts and TikTok (you add the music)
-- **Optional:** missing decorations made with ComfyUI
+- **Post pictures:** 10 plain starter layouts (4:5 feed), a designer to change anything, and your own layouts; the AI
+  designs the picture and plans a short video from 20 video templates for Reels, Shorts and TikTok (you add the music)
+- **Publishing:** Facebook, Instagram and TikTok through a free Buffer account (post now, schedule or save as a draft);
+  YouTube Shorts by hand with the title and description ready to copy
 
 ## What you need
-- Windows, Python 3.12 or newer
+- Windows (the start-up check installs Python and Ollama for you if they are missing, after asking)
 - [Ollama](https://ollama.com) with a model that can read pictures. The app is set up for
   `hf.co/bartowski/Qwen_Qwen3.5-9B-GGUF:Q4_K_M` (about 6 GB; change `model` in `user\config.json` for another one).
   Only one model runs at a time
-- Optional: ComfyUI Desktop for making missing decorations (see `docs\comfyui-setup.md`)
+- Optional: a free Buffer account (buffer.com) to publish from the app
 
 ## Getting started
-1. Download this folder. In PowerShell, in the folder: `pip install -r requirements.txt`
+1. Download this folder and double-click `Start App.bat`. The first time, it checks for Python, pip, the app's packages
+   and Ollama, and asks before installing anything missing
 2. `ollama pull hf.co/bartowski/Qwen_Qwen3.5-9B-GGUF:Q4_K_M`
-3. Double-click `Start App.bat`. The first time it makes `user\config.json` and an empty `user\workspace`
+3. Start the app again. The first time it makes `user\config.json` and an empty `user\workspace`
 4. Optional: `python app\install_starter_content.py` copies example caption rules, calls to action, hashtags, a tagline
    and audience notes into your workspace for you to change
 5. Put your Knowledge Base notes (Library tab > **New from template** helps), pictures, fonts and logo in the empty
@@ -33,7 +35,6 @@ on their own computer (nothing is sent to the internet).
 Everything you add lives in `user\`, which is never part of the program and never replaced by updates.
 
 ---
-
 
 ## What is where
 ```
@@ -47,10 +48,11 @@ Social/
     KnowledgeBase/      your original Obsidian copy (import source)
     logs/               what the app writes when something goes wrong
   app/                PROGRAM CODE. Do not edit; app updates change these.
-  tests/              automated tests (see docs/test-plan.md)
-  docs/               setup guides (comfyui-setup.md)
+  tests/              automated tests
+  tools/              checking tools you run by hand (model comparison, speed and picture checks, descriptions list)
+  docs/               project notes (project-notes.md)
 ```
-Rule of thumb: if you made it or edit it, it belongs in `user/`. Updates to the app only ever touch `app/`, `tests/`, `docs/`
+Rule of thumb: if you made it or edit it, it belongs in `user/`. Updates to the app only ever touch `app/`, `tests/`, `tools/`, `docs/`
 and the files at the top level.
 
 ## Commands are for PowerShell
@@ -59,7 +61,14 @@ PowerShell runs a file from the current folder only with `.\` in front, e.g. `.\
 A name with a space needs quotes and `&`: `& '.\Start App.bat'`. Double-clicking the .bat files in File Explorer also works.
 
 ## One-time setup (in PowerShell, in this folder)
-1. `pip install -r requirements.txt`
+1. Open the app with `Start App.bat`. The first time, its **start-up check** (`app\startup_check.ps1`) looks for
+   Python 3.10 or newer, pip, the app's packages (`requirements.txt`) and Ollama. If any are missing, a window lists them
+   and asks before installing anything: Python 3.13 and Ollama come through winget (Windows' own installer), pip with
+   Python's own ensurepip, and the packages with pip. If you say No, or an install fails, a window says how to install
+   them by hand and the app closes. When everything is there it saves the Python to use in `user\setup-ok.txt`, and
+   later starts skip the check. If the app closes with an error, that file is removed so the check runs again next
+   time. To run the check again yourself, delete `user\setup-ok.txt`.
+   (By hand instead: `python -m pip install -r requirements.txt`.)
 2. `user/config.json` is created from `config.example.json` the first time the app runs. Edit `source_dir` there if your
    Obsidian Knowledge Base copy is somewhere else (relative paths are inside `user/`).
 
@@ -77,11 +86,18 @@ Add, change or remove files in these folders any time, then press Rescan (the ap
 ## Commands
 - `python app\rescan.py`           pick up files you added, changed or removed
 - `python app\describe_assets.py`  model describes pending images (`--limit 3`, `--category Backgrounds`)
-- `python app\show_descriptions.py` shows saved descriptions and writes user/workspace/.app_data/descriptions.md
+  (The app also does this by itself: whenever it finds new pictures (on opening, Rescan, and anything else that
+  rescans) it describes every Pending picture in the background, one at a time. Other AI jobs go first. The left-hand
+  panel shows "Describing new pictures: 2 of 5". If Ollama isn't answering, or 3 pictures in a row fail (e.g. the
+  model can't read pictures), it stops and the panel says why; press Rescan to try again. Off with
+  `"auto_describe": false` in `user\config.json`.)
+- `python tools\show_descriptions.py` shows saved descriptions and writes user/workspace/.app_data/descriptions.md
 - `& '.\Start App.bat'` (or double-click it, or `python app\main.py`)  opens the app
 - `python app\install_kb.py "path\to\my-knowledge-base.zip"`  installs a new Knowledge Base (your old files are moved to `Output\Old Knowledge Base <date>`, not deleted)
-- `python app\chat_timing_test.py`  measures how fast the model reads/writes text (needed to design the Chat); run `python app\rescan.py` first
-- `python app\test_vision.py "C:\path\image.png"`  one-off model test
+- `python tools\chat_timing_test.py`  measures how fast the model reads/writes text (needed to design the Chat); run `python app\rescan.py` first
+- `python tools\test_vision.py "C:\path\image.png"`  one-off model test
+- `python tools\compare_models.py`  compares your Ollama models on your own questions (`user\compare_questions.txt`);
+  the answers go to `user\compare_results.md`, with the models hidden until the end
 
 Changed images are flagged pending so they get a new description; removed files are dropped from the database.
 After import you can delete the old `library` folder.
@@ -102,10 +118,12 @@ Add this line to `user/config.json` (inside the braces, with a comma on the line
 ## Logs (in `user/logs`)
 - `errors.txt`  anything that goes wrong, from the app window and from every script, with date, time, which program, and the full error. Kept between runs (rotates at 1 MB).
 - `app.log`  every request the window makes and how long it took (rewritten at each launch).
-- `hang_log.txt`  what every part of the program is doing, every 10 seconds (rewritten at each launch).
+- `hang_log.txt`  where every part of the program was if it crashes (rewritten at each launch). The every-10-seconds
+  snapshot is off since 16 Dec (it crashed the app); to look for a freeze, start the app with
+  `$env:SOCIAL_APP_HANG_LOG=1; python app\main.py`.
 
 If something goes wrong or the window freezes: close the app, then look at (or send to whoever helps you) the last 40 lines of `errors.txt`,
-and for a freeze also the last 40 lines of `app.log` and the last 60 lines of `hang_log.txt`.
+and for a crash or freeze also the last 40 lines of `app.log` and the last 60 lines of `hang_log.txt`.
 
 ## Search (Build Step 5)
 The Search tab searches your Knowledge Base and Marketing notes (split into small pieces by heading) and all image descriptions.
@@ -123,7 +141,7 @@ A normal conversation with the model, like ChatGPT or Claude. For each message t
 - **Chapters:** "what happens in chapter 9 of NWE?" attaches that chapter. "and chapter 10?" uses the book you were just talking about.
 - **Include spoilers** tick box (off by default): see Spoilers below.
 - Everything else from before: streaming with a live timer, markdown display, Think it through, Copy answer, Continue, Stop, New conversation, Save conversation, Unload model.
-- Optional settings in `config.json`: `chat_kb_words` (700: how many words of notes per message), `chat_system_prompt`, `chat_temperature` (0.7), `chat_max_tokens` (600), `chat_max_tokens_thinking` (1200), `chat_num_ctx` (4096), `chat_history_tokens` (2500), `chat_keep_alive` ("10m").
+- Optional settings in `config.json`: `chat_kb_words` (700: how many words of notes per message), `chat_system_prompt`, `chat_temperature` (0.7), `chat_max_tokens` (600), `chat_max_tokens_thinking` (3000: thinking and answer share it), `chat_num_ctx` (4096), `chat_history_tokens` (2500), `chat_keep_alive` ("10m").
 - After changing a KB file, run `python app\rescan.py` (or press Rescan in the app) so the notes are re-read.
 
 ## Starter content
@@ -193,10 +211,24 @@ An approved `## Personality` section is attached with the overview whenever a ch
   `Output\Old Branding <date>`); the app checks the hex codes and uses itself. Drafts to check shows the colours as squares
 - The designer ignores colours and fonts in a draft, so until you approve them it uses the app's own
 
+## Settings (under Set up)
+- **AI model**: the models Ollama has on this computer (name, size). Pick one and press **Use this model**: it is saved in
+  `user\config.json` (`model`) and used for everything from then on; the old one is unloaded first. **Refresh** re-reads
+  the list after `ollama pull <name>`. If Ollama isn't running, or the saved model isn't on this computer, it says so.
+  The model needs to read pictures for the picture descriptions
+- **AI settings**: Temperature, Reply length and Memory for each AI job (Chat, Workshops, Designs, Choosing pictures
+  for a post, Picture descriptions), and CPU cores. Every box starts at the value the app used
+  before (Chat 0.7 / 600 / 4096 and so on). Ranges: temperature 0 to 2, reply length 50 to 8000. Memory is a drop-down: 4096, 6144, 8192, 12288,
+  16384, 24576 or 32768 (Designs start at 4096).
+  An empty box for Picture descriptions = the model's own setting. Designs use more memory than their box if a long
+  prompt needs it. CPU cores: the list goes up to the cores this computer has and starts at all of them; until it is
+  saved, Ollama decides. **Save settings** checks the values and writes them to `user\config.json` (keys in
+  `app\ai_settings.py`); they are used from the next answer on. **Undo changes** shows the saved values again
+
 ## Layouts tab (under Make)
 - Every layout as a small preview filled with your approved pictures and your fonts, grouped by post type: Characters,
   Books and releases, Quotes and excerpts, Reader games, Author life and updates, Events and dates, and Your layouts.
-  Switch between 4:5 feed and 9:16 tall. Previews are made once (the first time takes a little while) and kept in
+  4:5 only (16 Dec: the 9:16 still is hidden). Previews are made once (the first time takes a little while) and kept in
   `user\cache\layouts`; they are made again when a layout, picture or font changes
 - **Favourite** (star): once any layout is a favourite, the AI only uses favourites (still the best 12 of them for each
   idea). Untick every star to let it use all layouts again. Saved in `Branding\Layouts\favourites.md`
@@ -218,16 +250,28 @@ Under any chat answer, press **Make this a post**. A post draft opens beside the
 - **Save post** writes `user\workspace\Output\Posts\<date time> <title>\post.md` (captions per platform, the image).
   The image is referenced, not copied. Saved posts are not read by the AI.
 - **Design the post picture**: the AI picks a layout, your pictures and the words, then the designer opens:
+  - the picture you chose under **Image** goes into the design (a layout with a slot for it is preferred)
+  - the AI reads the post without hashtags or your calls to action (`Branding\Captions\ctas.md`); pictures of the
+    characters and books named in the post (by folder or file name) are offered first; it writes new words for every
+    text box. Its answer is kept in `user\logs\last_compose_reply.txt`
+  - in the layers list, drag a layer up or down to change what is in front (top of the list = in front)
   - drag a layer to move it, the corner dot to resize (Shift: free), the top dot to rotate; arrow keys nudge; Ctrl+Z undoes
   - for the selected layer: swap the picture, flip, fit, crop, brightness, contrast, fade, rotate, bring forward or send back,
     hide, delete; pictures can be cut to a shape (arch, circle, oval, rounded corners, torn paper) with a frame line; boxes
     can have round corners, be an outline only, have torn-paper edges, a paper texture and a drop shadow; ornaments (stars,
     ticks, dividers, sparkles, ring, book, crown, lock, play, heart, flag, blood drop, cross) can change colour and type; text turned 90 degrees runs down the side;
     for text: words, font (heading, accent, label, quote), size, colours, alignment, capitals, shadow
-  - **Add text** and **Add picture** add layers; **4:5 feed** and **9:16 tall** switch size (words and pictures are shared,
-    positions are separate); the layout list switches layout and keeps words and pictures by slot
-  - **Save picture** writes `Output\Composed\<date time> <title>\` with `post-4x5.png`, `post-9x16.png` and `design.json`,
+  - **Change background** (above the layers) swaps the picture at the back for any one in `Media\Backgrounds`.
+    Your own layouts each start on a background of yours, the AI chooses from all your backgrounds, and
+    **Save as layout** keeps the one you picked.
+  - **Textured lettering** (on a text layer) and **Red edge glow** (on a picture layer) are tick boxes. Textured words
+- Every video style uses the gothic look: your backgrounds, textured lettering, red edge glow on characters, a red logo and filigree corners. A video with no background chosen uses one of yours.
+    have their own dark halo, so their colour is only changed below 2 to 1 contrast (plain text: 4.5 to 1).
+  - **Add text** and **Add picture** add layers; the layout list switches layout and keeps words and pictures by slot
+  - **Save picture** writes `Output\Composed\<date time> <title>\` with `post-4x5.png` and `design.json`,
     and makes the 4:5 picture the post's image
+  - 16 Dec: the 9:16 still picture is hidden everywhere (it stays in the layout files, and **Save as layout** keeps it).
+    Videos for Reels, Shorts and TikTok come from your video templates (see Video tab below)
   - **Save as layout** saves your own layout to `Branding\Layouts` (pictures become empty slots; the AI fills them next time)
   - Fonts: the **Use** column of `Branding\Fonts\fonts.md` says which font is heading, accent, label or quote. Colours come
     from `Branding\Colours\colours.md`.
@@ -236,25 +280,42 @@ Under any chat answer, press **Make this a post**. A post draft opens beside the
     Change anything in the designer (its colour squares show your brand colours once the Brand look workshop has
     saved them) and use **Save as layout** to keep your own versions
   - The AI is shown the 12 layouts whose name and 'use for' line best match the post idea
+  - 16 Dec, more variety: the AI is told layout names are only labels (any layout that fits the post's theme and mood
+    and has room for its pictures and words is fine); close matches are shuffled each time; the layouts of the last 5
+    AI designs go to the back of the list (kept in `user\cache\recent-layouts.json`; delete it to forget them)
+  - 16 Dec, more freedom: as well as filling the layout, the AI may add up to 2 elements (from Media\Elements) and 2
+    short lines of text, move or resize the layout's own pictures and text boxes (never the background) and change
+    colours (your brand colours only). It names a spot (top-left ... bottom-right) and the app places it. Rules: nothing
+    over a face; everything inside the edges; nothing it adds or moves goes over other text, your logo, covers, crests,
+    author photos, elements or small boxes; added text never goes over a character. Something that breaks a rule goes
+    to the nearest free spot or is left out. Added pieces are their own layers ('AI element' / 'AI text'): select one
+    to move or delete it (`app\ai_extras.py`)
+  - 16 Dec, readable in the Instagram grid (`app\readable.py`): in every AI design all text is at least 70 px (about
+    9 pt in a grid tile on a phone). The AI is told how many characters fit in each box at that size. Words that don't
+    fit run onto more lines: the box grows taller, then wider, into free space (never over other text, your logo,
+    covers, crests, author photos, elements or characters), and a box behind it (e.g. a button) grows with it. Words
+    are never cut: the designer says which text is still too long. Text that doesn't stand out from what's behind it
+    (contrast under 4.5 to 1) switches to the brand colour that stands out most. Text the AI adds or moves stays inside
+    the 3:4 part the grid shows (34 px in from the sides of a 4:5 post, 240 px in from the top and bottom of a 9:16 one)
   - The Author update layout uses your photo from `Branding\Author Photo` (approve its description like any other picture)
   - Only approved pictures are offered to the AI; characters must be cut-outs (see-through background). Images over
     60 megapixels are too heavy to use
-- **Video (9:16)** in the designer: **Make video** turns the tall version into a moving MP4 in `Output\Videos\`.
-  Characters always stay still; the scene moves in a seamless 10-second loop, repeated to 15, 30 or 60 seconds:
-  background slow zoom or drift, up to two effects (embers, dust, rose petals, snow, rain, ash, fireflies, sparkles,
-  bats, mist, blood drops, black feathers, glowing runes; each in its natural colour or your own), flickering light,
-  heartbeat, red glow pulse, and per text box (select it on the 9:16 size, **In videos**): how it arrives (fades in, letters one by one,
-  drips in, blurry to sharp, burns in, or straight away) and one effect all through (glitch, candle flicker, blood dripping,
-  shadow drifting); and any element you
-  set to drift, fade in and out, or flicker (select the element, **In videos**). Add music yourself. Stop cancels it.
-  Needs ffmpeg once: in PowerShell `python -m pip install imageio-ffmpeg`, then restart the app
-- **New element (ComfyUI)**: one new decor piece for the post (never characters or backgrounds). **Write element prompt**
-  (Qwen writes it from the idea; edit it freely), then **Make element**: the app unloads Qwen, sends your workflow to ComfyUI,
-  waits, saves the picture to `Output\Generated` (with a .txt of the prompt and seed) and tells ComfyUI to free its memory.
-  The ComfyUI app must be open. Stop cancels it. Your workflow file is never changed.
-  Setup: `docs\comfyui-setup.md`. Settings in `config.json`: `comfy_url` (default `http://127.0.0.1:8188`),
-  `comfy_workflow` (only needed if `user\comfyui` holds more than one workflow), `comfy_text_encoder_device`
-  (default `cpu`: the text reader runs on the processor, the image on ComfyUI's normal device; set `""` to leave the workflow's own setting).
+- **Video tab** in the designer (16 Dec): the AI's answer also plans the post's video: one of your video templates,
+  the pictures it shows in order, the book cover for the ending, the background behind cut-out art, its lines of words
+  and a call to action. **Video** opens the video maker filled in with that plan; check it, add your music under Sound
+  and press **Make video**. **Back to the post picture** returns to the design
+- **Let the AI choose again** makes a clearly different design: a different layout and video template (last time's
+  are left out of its list), and different pictures (last time's go to the back of each list), except the characters
+  and books the post is about
+- The old moving video from the 9:16 still (drift, pulse, heartbeat, text effects) was removed on 16 Dec
+
+## Publishing (Facebook, Instagram, TikTok through Buffer; YouTube by hand)
+- Once: make a free Buffer account (buffer.com), connect your Facebook Page, Instagram and TikTok in Buffer, then make an API key at https://publish.buffer.com/settings/api. In the app: Settings > Buffer, paste the key, Save key. Check connection shows which accounts Buffer has.
+- The key is kept only in `user\config.json` (never in GitHub or the logs). Don't paste it in chats or emails.
+- In a post: tick the platforms and write the captions, design the picture (and make a video if you want one), then open Publish. For each of Facebook, Instagram and TikTok: what to send (the post picture or one of your latest videos from Output\Videos). When: Save as a Buffer draft (you finish it in Buffer), Schedule (your time; Buffer posts it, the laptop can be off) or Post now (press Send twice to confirm).
+- Pictures go as posts, videos as reels. Each platform shows Buffer's answer (draft, scheduled, posted, or Buffer's error). Check status asks Buffer again. What was sent is kept in the post's folder (published.json).
+- YouTube Shorts: Publish shows the title and the YouTube caption with Copy buttons, and opens YouTube Studio and the video's folder.
+- Buffer's free plan: 3 channels, 1 key, 600 requests a day.
 
 ## Tests (for development)
 One-time setup: `pip install -r requirements-dev.txt` then `python -m playwright install chromium`.
@@ -265,3 +326,4 @@ One-time setup: `pip install -r requirements-dev.txt` then `python -m playwright
 - `python -m pytest -m unit` (seconds), `-m system`, `-m ui`.
 - The made-up workspace the tests use is generated at each run by `tests/fixtures/make_fixture_workspace.py`.
 - Every new feature or fix comes with its tests; every bug becomes a failing test first.
+
