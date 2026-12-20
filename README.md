@@ -387,6 +387,10 @@ One-time setup: `pip install -r requirements-dev.txt` then `python -m playwright
 
 
 ## Licence
-Page II Public is copyright (c) 2026 TheDapperGentleman, under the MIT License with the Commons Clause, plus one extra
-permission: you may use it to make, promote and sell your own books and creative work. You may not sell the app itself,
-or a changed version of it. That makes it source-available rather than open source. The details are in `LICENSE`.
+Copyright (c) 2026 TheDapperGentleman.
+- You can use it for free.
+- You can change it and share your changed version.
+- You can use it to promote and sell your own books.
+- You can't sell it, or a changed version of it.
+
+The full terms are in `LICENSE`.
