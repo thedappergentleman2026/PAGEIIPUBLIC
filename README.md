@@ -2,6 +2,11 @@
 
 > **Made with AI.** Page II Public was vibe coded: written with AI (Claude) by an author who doesn't code. Use it at your own risk.
 
+> **Support.** Until about December 2027, I'm happy to take requests, bug reports and improvements on
+> [GitHub Issues](https://github.com/thedappergentleman2026/PAGEIIPUBLIC/issues). Updates come in my own time, when I
+> feel like it: I'm not paid for this. After that I won't be updating the app, and you'll need to fix and update your
+> own copy. If you'd like to say thanks, there's my [Ko-fi](https://ko-fi.com/thedappergentleman).
+
 A desktop app that helps an author plan and make social media posts from their own material, using a local AI model
 on their own computer (nothing is sent to the internet, except posts you publish through Buffer).
 
