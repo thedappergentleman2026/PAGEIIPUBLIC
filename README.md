@@ -1,5 +1,7 @@
 # Page II Public: social content app for authors
 
+> **Made with AI.** Page II Public was vibe coded: written with AI (Claude) by an author who doesn't code. Use it at your own risk.
+
 A desktop app that helps an author plan and make social media posts from their own material, using a local AI model
 on their own computer (nothing is sent to the internet, except posts you publish through Buffer).
 
