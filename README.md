@@ -378,3 +378,8 @@ One-time setup: `pip install -r requirements-dev.txt` then `python -m playwright
 - The made-up workspace the tests use is generated at each run by `tests/fixtures/make_fixture_workspace.py`.
 - Every new feature or fix comes with its tests; every bug becomes a failing test first.
 
+
+## Licence
+Page II Public is copyright (c) 2026 TheDapperGentleman, under the PolyForm Noncommercial License 1.0.0 with one extra
+permission: you may use it to make, promote and sell your own books and creative work. You may not sell the app itself,
+or a changed version of it. The details are in `LICENSE`.
