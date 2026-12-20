@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Social Content App</title>
+<title>Page II Public</title>
 <style>
   /* Gothic theme. Text is at least 4.5:1 on its background; control edges at least 3:1. */
   @font-face { font-family: "Cinzel"; src: url("fonts/Cinzel.ttf"); font-weight: 400 900; }
@@ -143,6 +143,21 @@
   #dz-layers .dzl.over { border-top: 2px solid var(--gold); }
   .swatches { display: flex; gap: 6px; margin: 6px 0; }
   .swatches .sw { width: 28px; height: 28px; border-radius: 4px; border: 1px solid rgba(128,128,128,.5); }
+  /* publish page (18 Dec) */
+  #pb-body { flex: 1; min-height: 0; display: flex; gap: 0; }
+  #pb-left { width: 340px; flex: none; overflow-y: auto; padding: 8px 18px 24px 18px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--line); }
+  #pb-right { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 18px 24px; display: flex; flex-direction: column; gap: 10px; }
+  #pb-right [hidden], #pb-left [hidden] { display: none; }
+  #pb-left label, #pb-right label { display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
+  .pb-item { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; }
+  .pb-item small { color: var(--mute); font-size: 13px; }
+  .pb-item[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--raise); }
+  .pb-row { border: 1px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .pb-row .dzrow { align-items: center; flex-wrap: nowrap; }
+  #pb-right .pb-row label.inline { flex-direction: row; align-items: center; gap: 6px; flex: none; min-width: 120px; }
+  .pb-row select { flex: 1; min-width: 0; }
+  .pb-row textarea { font-family: var(--body); font-size: 15px; }
+  #pb-pic img { max-width: 200px; max-height: 250px; border: 1px solid var(--line); }
   /* video layouts */
   #vl-body { flex: 1; min-height: 0; display: flex; }
   #vl-left { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 18px 24px; display: flex; flex-direction: column; gap: 8px; }
@@ -169,6 +184,12 @@
   .tl-clip.words { background: #14303a; border-color: #6fb3c8; cursor: pointer; }
   .tl-clip.sel { outline: 2px solid #fff; z-index: 2; }
   .tl-clip.drag { opacity: .75; z-index: 5; }
+  .tl-sfx { position: absolute; top: 3px; height: 40px; border: 1px solid #c88a5c; background: #3a2614; border-radius: 4px; overflow: hidden; font-size: 12px; padding: 3px 6px 0; cursor: grab; white-space: nowrap; user-select: none; touch-action: none; }
+  .tl-sfx.sel { outline: 2px solid #fff; z-index: 2; }
+  .tl-play { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; z-index: 6; pointer-events: none; }
+  .tl-row.ruler { cursor: pointer; }
+  #vl-songwave { width: 100%; height: 70px; display: block; cursor: ew-resize; touch-action: none; background: #120a0d; border: 1px solid var(--line); }
+  #tl-live { width: 270px; height: 480px; background: #000; border: 1px solid var(--gold); flex: none; }
   .tl-h { position: absolute; right: 0; top: 0; bottom: 0; width: 9px; cursor: ew-resize; background: var(--gold); opacity: .7; }
   .tl-beats { position: absolute; left: 0; right: 0; top: 24px; bottom: 0; pointer-events: none; z-index: 1; }
   .tl-beats i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(200,164,92,.4); }
@@ -284,11 +305,13 @@
 <symbol id="i-fonts" viewBox="0 0 16 16"><path d="M12.258 3h-8.51l-.083 2.46h.479c.26-1.544.758-1.783 2.693-1.845l.424-.013v7.827c0 .663-.144.82-1.3.923v.52h4.082v-.52c-1.162-.103-1.306-.26-1.306-.923V3.602l.431.013c1.934.062 2.434.301 2.693 1.846h.479z"/></symbol>
 </svg>
 <nav id="side" aria-label="Main">
-  <h1>Social Content App</h1>
+  <h1>Page II Public</h1>
   <div class="group">Make</div>
   <button type="button" class="tab" id="tab-chat" data-testid="tab-chat" onclick="showTab('chat')"><svg class="ic" aria-hidden="true"><use href="#i-chat-dots"/></svg>Chat</button>
   <button type="button" class="tab" id="tab-layouts" data-testid="tab-layouts" onclick="showTab('layouts')"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Layouts</button>
   <button type="button" class="tab" id="open-designer" data-testid="open-designer" onclick="designerPicture()"><svg class="ic" aria-hidden="true"><use href="#i-brush"/></svg>Designer</button>
+  <div class="group">Publish</div>
+  <button type="button" class="tab" id="tab-publish" data-testid="tab-publish" onclick="showTab('publish')"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>Publish</button>
   <div class="group">Your material</div>
   <button type="button" class="tab active" id="tab-library" data-testid="tab-library" onclick="showTab('library')"><svg class="ic" aria-hidden="true"><use href="#i-images"/></svg>Library</button>
   <button type="button" class="tab" id="tab-review" data-testid="tab-review" onclick="showTab('review')"><svg class="ic" aria-hidden="true"><use href="#i-check2-square"/></svg>Review descriptions</button>
@@ -321,7 +344,7 @@
     <div class="grid" id="grid"></div>
   </div>
   <div class="view" id="view-chat">
-    <div class="pagehead"><h2>Chat</h2><button onclick="newConversation()">New conversation</button><button onclick="saveChat()">Save conversation</button></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div class="pagehead"><h2>Chat</h2><button onclick="newConversation()">New conversation</button><button onclick="saveChat()">Save conversation</button><button onclick="savedPosts()" data-testid="saved-posts">Saved posts</button></div><div class="rule" aria-hidden="true"><i></i></div>
     <div id="chatslot">
     <div id="chatpane">
     <div id="wsbar"><b id="wsname"></b><span class="muted">Answer the questions. When you are happy, write it up: it is saved as a draft for you to check.</span>
@@ -343,6 +366,7 @@
     </div>
     <aside id="postpanel" aria-label="Post draft">
       <div class="pphead"><h3>Post draft</h3><button type="button" onclick="closePost()">Close</button></div>
+      <div id="pp-list" data-testid="pp-list"></div>
       <label>Title <input id="pp-title" class="txt" placeholder="Optional: made from the idea if empty"></label>
       <label>Idea <textarea id="pp-idea" rows="5"></textarea></label>
       <details id="pp-tease" ontoggle="if (this.open) teaseLoad()"><summary class="ppsec" style="cursor:pointer">Release tease (optional)</summary>
@@ -364,18 +388,8 @@
       <div id="pp-status" class="muted" aria-live="polite"></div>
       <div id="pp-chosen"></div>
       <details id="pp-more"><summary class="muted" style="cursor:pointer">Other matches</summary><div id="pp-cands"></div></details>
-      <button type="button" class="primary" onclick="savePost()">Save post</button>
-      <details id="pp-pub" data-testid="pp-pub" ontoggle="if (this.open) pubDraw()"><summary class="ppsec" style="cursor:pointer">Publish</summary>
-        <div class="muted">Facebook, Instagram and TikTok go through Buffer (key in Settings). Sending also saves the post.</div>
-        <div id="pub-rows" data-testid="pub-rows"></div>
-        <div class="dzrow"><label>When <select id="pub-when" data-testid="pub-when" onchange="pubWhen()">
-          <option value="draft">Save as a Buffer draft</option><option value="schedule">Schedule</option><option value="now">Post now</option></select></label>
-          <input id="pub-at" type="datetime-local" data-testid="pub-at" style="display:none" aria-label="Date and time to post (your time)"></div>
-        <button type="button" class="primary" data-testid="pub-send" onclick="pubSend()">Send to Buffer</button>
-        <div id="pub-status" class="muted" aria-live="polite" data-testid="pub-status"></div>
-        <div id="pub-results" data-testid="pub-results"></div>
-        <div id="pub-yt" data-testid="pub-yt"></div>
-      </details>
+      <div class="dzrow"><button type="button" class="primary" onclick="savePost()">Save post</button>
+        <button type="button" data-testid="pp-to-publish" onclick="saveAndPublish()">Save and go to Publish</button></div>
     </aside>
     </div>
   </div>
@@ -409,6 +423,35 @@
     <div class="pagehead"><h2>Books &amp; spoilers</h2></div><div class="rule" aria-hidden="true"><i></i></div>
     <div class="toolbar"><span class="muted">Which chapters are out. Anything later is held back from the AI (never used in posts or captions; in chat only when you tick Include spoilers). Today: <span id="today"></span></span></div>
     <div id="booksview"></div>
+  </div>
+  <div class="view" id="view-publish">
+    <div class="pagehead"><h2>Publish</h2></div><div class="rule" aria-hidden="true"><i></i></div>
+    <div id="pb-body">
+      <div id="pb-left">
+        <div id="pb-svc-note" class="muted" data-testid="pb-svc-note" aria-live="polite"></div>
+        <div class="vl-sec">Saved posts</div>
+        <div id="pb-list" data-testid="pb-list"></div>
+      </div>
+      <div id="pb-right">
+        <div id="pb-empty" class="muted">Pick a saved post on the left. Make and save posts from the Chat (Make this a post, then Save post).</div>
+        <div id="pb-post" hidden>
+          <h3 id="pb-title" data-testid="pb-title" style="margin:0"></h3>
+          <div id="pb-meta" class="muted"></div>
+          <div id="pb-pic"></div>
+          <div class="vl-sec">Where it goes</div>
+          <div id="pub-rows" data-testid="pub-rows"></div>
+          <div class="dzrow"><label>When <select id="pub-when" data-testid="pub-when" onchange="pubWhen()">
+            <option value="draft" id="pub-when-draft">Save as a Buffer draft</option><option value="schedule">Schedule</option><option value="now">Post now</option></select></label>
+            <input id="pub-at" type="datetime-local" data-testid="pub-at" style="display:none" aria-label="Date and time to post (your time)"></div>
+          <div class="dzrow"><button type="button" class="primary" id="pub-send" data-testid="pub-send" onclick="pubSend()">Send to Buffer</button>
+            <button type="button" onclick="pbEdit()" data-testid="pb-edit">Change it in the post draft</button></div>
+          <div id="pub-status" class="muted" aria-live="polite" data-testid="pub-status"></div>
+          <div class="vl-sec">What was sent</div>
+          <div id="pub-results" data-testid="pub-results"></div>
+          <div id="pub-yt" data-testid="pub-yt"></div>
+        </div>
+      </div>
+    </div>
   </div>
   <div class="view" id="view-settings">
     <div class="pagehead"><h2>Settings</h2></div><div class="rule" aria-hidden="true"><i></i></div>
@@ -470,20 +513,24 @@
         <div id="vl-tl" data-testid="vl-tl" hidden></div>
         <div class="vl-sec">2. Pictures</div>
         <div class="muted">Add them in the order you want them used. Click the face on each one so close-ups land on it.</div>
-        <div class="vl-row"><select id="vl-kind" onchange="vlKind()"><option value="character">Characters</option><option value="background">Backgrounds</option><option value="cover">Book covers</option><option value="crest">Coats of arms</option><option value="element">Elements</option></select>
+        <div class="vl-row"><select id="vl-kind" onchange="vlKind()"><option value="all">All my media</option><option value="character">Characters</option><option value="background">Backgrounds</option><option value="cover">Book covers</option><option value="crest">Emblems</option><option value="element">Elements</option></select>
           <select id="vl-add" data-testid="vl-add" onchange="vlAdd(this.value)"></select></div>
         <div id="vl-chosen"></div>
         <label>Book cover for the ending<select id="vl-cover"></select></label>
         <label>Background behind cut-out art<select id="vl-back"></select></label>
-        <div class="vl-sec">3. Words</div>
-        <div id="vl-lines"></div>
-        <label>Call to action on the last picture<input class="txt" id="vl-cta" maxlength="60"></label>
-        <div class="vl-sec">4. Sound (optional)</div>
+        <div class="vl-sec">3. Sound (optional)</div>
         <div class="vl-row"><button type="button" onclick="vlFile('audio')">Choose music or sound</button><span id="vl-audio" class="muted">None</span><button type="button" onclick="vlClear('audio')">Clear</button></div>
         <audio id="vl-player" controls hidden></audio>
-        <div class="vl-row"><label>Start at (seconds)<input class="txt" type="number" id="vl-start" min="0" step="0.5" value="0" onchange="vlWave()"></label>
+        <div id="vl-song" data-testid="vl-song" hidden>
+          <canvas id="vl-songwave" data-testid="vl-songwave" height="70"></canvas>
+          <div class="muted">Drag the gold lines to choose where the song starts and ends; drag between them to move both.</div>
+          <div class="vl-row"><label>Fade in (seconds)<input class="txt" type="number" id="vl-fadein" data-testid="vl-fadein" min="0" max="10" step="0.1" value="0"></label>
+            <label>Fade out (seconds)<input class="txt" type="number" id="vl-fadeout" data-testid="vl-fadeout" min="0" max="10" step="0.1" value="0.4"></label>
+            <label>Song volume <input type="range" id="vl-songvol" data-testid="vl-songvol" min="0" max="150" step="5" value="100" oninput="vlEl('songvol-v').textContent = this.value + '%'"> <span id="vl-songvol-v">100%</span></label></div>
+        </div>
+        <div class="vl-row"><label>Start at (seconds)<input class="txt" type="number" id="vl-start" min="0" step="0.1" value="0" onchange="vlSongDraw(); vlWave()"></label>
           <button type="button" onclick="vlStartHere()">Use where the player is</button>
-          <label>Video length (seconds)<input class="txt" type="number" id="vl-length" min="0" max="90" step="1" placeholder="auto" onchange="vlWave()"></label></div>
+          <label>Length (seconds)<input class="txt" type="number" id="vl-length" min="0" max="90" step="0.1" placeholder="auto" onchange="vlSongDraw(); vlWave()"></label></div>
         <label>Match the beat<select id="vl-beat" data-testid="vl-beat"><option value="2" selected>Change picture every 2 beats</option><option value="1">Every beat (fast)</option><option value="4">Every 4 beats (slow)</option><option value="0">Don't match the beat</option><option value="-1">Use my timeline as arranged</option></select></label>
         <div class="muted">Choose your finished song and the app finds the beat and places the cuts. Pick "Use my timeline as arranged" to keep your own cuts.</div>
       </div>
@@ -548,6 +595,7 @@
     <span class="seg" id="dz-tabs" role="group" aria-label="Designer tabs"><button type="button" class="on" aria-current="page">Picture (4:5)</button><button type="button" data-testid="dz-to-video" onclick="dzToVideo()">Video</button></span>
     <input id="dz-name" data-testid="dz-name" aria-label="Picture name" placeholder="Name (for the saved folder)" style="display:none; width: 200px">
     <select id="dz-layout" aria-label="Layout" onchange="dzSwitchLayout(this.value)"></select>
+    <button type="button" data-testid="dz-blank" onclick="dzBlank()" title="A plain black canvas to build your own layout on">New blank layout</button>
     <button type="button" onclick="dzUndo()" title="Undo (Ctrl+Z)">Undo</button>
     <button type="button" id="dz-aibtn" onclick="dzAi()">Let the AI choose again</button>
     <span style="flex:1"></span>
@@ -576,7 +624,7 @@
       <div id="dz-props"></div>
     </div>
   </div>
-  <div id="dz-pick" role="dialog" aria-label="Choose a picture"><div class="toolbar"><h3 style="margin:0;flex:1" id="dz-picktitle">Choose a picture</h3><button type="button" onclick="dzClosePick()">Close</button></div><div class="grid" id="dz-pickgrid"></div></div>
+  <div id="dz-pick" role="dialog" aria-label="Choose a picture"><div class="toolbar"><h3 style="margin:0;flex:1" id="dz-picktitle">Choose a picture</h3><button type="button" onclick="dzClosePick()">Close</button></div><div class="vl-moods" id="dz-pickfolders" data-testid="dz-pickfolders"></div><div class="grid" id="dz-pickgrid"></div></div>
 </div>
 <div id="toast"></div>
 
@@ -618,7 +666,7 @@ async function pollDescribe() {
 }
 
 function showTab(name) {
-  for (const n of ["library", "review", "search", "chat", "layouts", "video", "books", "drafts", "workshops", "settings"]) {
+  for (const n of ["library", "review", "search", "chat", "layouts", "video", "publish", "books", "drafts", "workshops", "settings"]) {
     document.getElementById("view-" + n).classList.toggle("active", n === name);
     document.getElementById(n === "video" ? "open-designer" : "tab-" + n).classList.toggle("active", n === name);
   }
@@ -627,6 +675,7 @@ function showTab(name) {
   if (name === "drafts") { loadDrafts(); }
   if (name === "layouts") { loadGallery(); }
   if (name === "video") { vlLoad(); }
+  if (name === "publish") { loadPublish(); }
   if (name === "settings") { loadSettings(); loadAiSettings(); loadBuffer(); }
   if (name === "chat" || name === "workshops") placeChat(name);
   if (name === "workshops") loadWsFile();
@@ -898,8 +947,9 @@ async function openPost(userMsg, answer) {
   if (!platforms.length) platforms = await safe(() => api().post_platforms()) || [];
   const named = platforms.filter(p => PLAT_WORDS[p] && PLAT_WORDS[p].test(userMsg));
   const isCaption = CAPTION_RE.test(userMsg) && named.length > 0;
-  post = { captions: {}, ai: {}, warn: {}, images: [], candidates: [] };
+  post = { captions: {}, ai: {}, warn: {}, images: [], candidates: [], path: "" };
   if (dzMode === "alone") { dzPostD = null; dzPostHist = []; } else { D = null; dzHist = []; }   // a new post: no design yet
+  document.getElementById("pp-list").innerHTML = "";
   document.getElementById("pp-title").value = "";
   document.getElementById("pp-idea").value = isCaption ? userMsg : answer;      // a caption answer: the request is the idea
   if (isCaption) named.forEach(p => { post.captions[p] = answer; post.ai[p] = answer.trim(); });
@@ -990,7 +1040,9 @@ function runJob(r, onText, statusEl) {           // polls a model job started by
 async function writeCaption(p) {
   if (chatBusy) { toast("Wait for the current answer to finish."); return; }
   const idea = document.getElementById("pp-idea").value;
-  const r = await safe(() => api().post_caption_start(idea, p));
+  const others = {};                    // the other platforms' captions, so this one comes out different
+  document.querySelectorAll("#pp-caps textarea[data-p]").forEach(t => { if (t.dataset.p !== p && t.value.trim()) others[t.dataset.p] = t.value; });
+  const r = await safe(() => api().post_caption_start(idea, p, others));
   if (!r) return;
   const status = document.getElementById("pp-status");
   status.dataset.what = `Writing the ${p} caption (about ${r.info.read_seconds} s to read, then writing)...`;
@@ -1036,36 +1088,104 @@ function drawImages() {
 function removeImg(i) { post.images.splice(i, 1); drawImages(); }
 function addImg(i) { post.images = [{ ...post.candidates[i], why: "" }]; drawImages(); }       // one image per post: replaces
 const PUB = ["Facebook", "Instagram", "TikTok"];
-let pubVideos = [], pubFolder = "", pubTimer = null;
+let pubVideos = [], pubFolder = "", pubTimer = null, pubService = "buffer";
+function pubName() { return "Buffer"; }
 function postData() {
   drawCaptions();
   const caps = {}; ticked().forEach(p => { if ((post.captions[p] || "").trim()) caps[p] = post.captions[p]; });
   return { title: document.getElementById("pp-title").value, idea: document.getElementById("pp-idea").value,
-    captions: caps, drafts: post.ai, image: post.images.length ? { rel_path: post.images[0].rel_path, why: post.images[0].why || "" } : null };
+    captions: caps, drafts: post.ai, image: post.images.length ? { rel_path: post.images[0].rel_path, why: post.images[0].why || "" } : null,
+    path: post.path || "" };
 }
-async function pubDraw() {
-  drawCaptions();
+/* ---------- Publish page (18 Dec): pick a saved post, choose where each platform's picture or video goes, send ---------- */
+let pb = { list: [], cur: null, want: "" };
+async function saveAndPublish() {
+  const r = await safe(() => api().post_save(postData()));
+  if (!r || !r.ok) return;
+  post.path = r.path; pb.want = r.path; toast("Saved: " + r.path); showTab("publish");
+}
+function pbEdit() {
+  if (!pb.cur) return;
+  showTab("chat"); openSaved(pb.cur.path);
+}
+async function loadPublish() {
+  const ps = await safe(() => api().publish_settings());
+  pubService = (ps && ps.service) || "buffer";
+  pbNote(ps);
+  pb.list = await safe(() => api().posts_list()) || [];
+  pbDrawList();
+  const want = pb.want || (pb.cur && pb.cur.path);
+  pb.want = "";
+  if (want && pb.list.some(p => p.path === want)) await pbOpen(want);
+  else { pb.cur = null; document.getElementById("pb-post").hidden = true; document.getElementById("pb-empty").hidden = false; }
+}
+function pbNote(ps) {
+  const k = ps && ps[pubService], el = document.getElementById("pb-svc-note");
+  el.innerHTML = k && k.has_key ? "" : `No ${pubName()} key yet. <button type="button" onclick="showTab('settings')">Add it in Settings</button>`;
+}
+function pbDrawList() {
+  document.getElementById("pb-list").innerHTML = pb.list.length ? pb.list.map((p, i) =>
+    `<button type="button" class="pb-item" data-testid="pb-item" data-i="${i}" aria-pressed="${!!pb.cur && pb.cur.path === p.path}" onclick="pbOpen(pb.list[this.dataset.i].path)">
+      <b>${esc(p.title)}</b><small>${esc(p.created)} · ${esc(p.platforms)}${p.has_image ? "" : " · no picture"}${p.sent ? " · sent" : ""}</small></button>`).join("")
+    : '<div class="muted">No saved posts yet.</div>';
+}
+async function pbOpen(path) {
+  const r = await safe(() => api().post_open(path));
+  if (!r) return;
+  pb.cur = r;
+  pubFolder = r.path.split("/").slice(0, -1).join("/");
+  document.getElementById("pb-empty").hidden = true;
+  document.getElementById("pb-post").hidden = false;
+  document.getElementById("pb-title").textContent = r.title;
+  document.getElementById("pb-meta").textContent = r.path + (r.image_missing ? " · its picture isn't there any more" : "");
+  document.getElementById("pub-status").textContent = "";
+  pbDrawList();
+  await pbDraw();
+  pubShow(r.published);
+}
+const PB_VIDEO = { Facebook: "Video (as a Reel)", Instagram: "Video (as a Reel)", TikTok: "Video", YouTube: "Video (as a Short)" };
+// Buffer is told to post Facebook and Instagram videos as Reels
+const pbVideoWord = p => PB_VIDEO[p] || "Video";
+async function pbDraw() {
+  const name = pubName(), c = pb.cur;
+  document.getElementById("pub-send").textContent = "Send to " + name;
   pubVideos = await safe(() => api().buffer_videos()) || [];
-  const plats = ticked(), pic = post.images.length ? "Picture: " + (post.images[0].filename || post.images[0].rel_path.split("/").pop()) : "";
-  const vids = pubVideos.map((v, i) => `<option value="v${i}">Video: ${esc(v.name)}</option>`).join("");
-  const rows = PUB.filter(p => plats.includes(p)).map(p => {
-    const first = (p === "TikTok" && pubVideos.length) || !pic ? "v0" : "pic";
-    return `<div class="dzrow" data-pub="${esc(p)}"><label><input type="checkbox" checked data-testid="pub-on-${esc(p)}"> <b>${esc(p)}</b></label>
-      <select data-testid="pub-what-${esc(p)}" aria-label="What to post on ${esc(p)}">${pic ? `<option value="pic">${esc(pic)}</option>` : ""}${vids}</select></div>`
+  const pic = c.image ? "Picture: " + c.image.rel_path.split("/").pop() : "";
+  const picEl = document.getElementById("pb-pic");
+  picEl.innerHTML = c.image ? `<img alt="The post picture" data-thumb="${esc(c.image.rel_path)}">` : '<div class="muted">No picture saved with this post.</div>';
+  const im = picEl.querySelector("img");
+  if (im) safe(() => api().thumb(c.image.rel_path)).then(u => { if (u) im.src = u; });
+  const title = (c.title || c.idea.split("\n")[0] || "").trim().slice(0, 100);
+  const allowed = PUB, have = Object.keys(c.captions);
+  const rows = allowed.filter(p => have.includes(p)).map(p => {
+    const vidOnly = false;
+    const first = (p === "TikTok" && pubVideos.length) || !pic || vidOnly ? "v0" : "pic";
+    const vids = pubVideos.map((v, i) => `<option value="v${i}">${esc(pbVideoWord(p))}: ${esc(v.name)}</option>`).join("");
+    const opts = (pic && !vidOnly ? `<option value="pic">${esc(pic)}</option>` : "") + vids;
+    return `<div class="pb-row" data-pub="${esc(p)}"><div class="dzrow"><label class="inline"><input type="checkbox" checked data-testid="pub-on-${esc(p)}"> <b>${esc(p)}</b></label>
+      <select data-testid="pub-what-${esc(p)}" aria-label="What to post on ${esc(p)}">${opts || '<option value="">No video made yet</option>'}</select></div>
+      ${p === "YouTube" ? `<label>Title<input id="pub-yt-title" class="txt" maxlength="100" data-testid="pub-yt-title" value="${esc(title)}"></label>` : ""}
+      <label>Caption<textarea rows="4" data-cap="${esc(p)}" data-testid="pub-cap-${esc(p)}">${esc(c.captions[p])}</textarea></label></div>`
       .replace(`value="${first}"`, `value="${first}" selected`);
   }).join("");
-  document.getElementById("pub-rows").innerHTML = rows || '<div class="muted">Tick Facebook, Instagram or TikTok under Captions first.</div>';
-  if (!pic && !pubVideos.length && rows) document.getElementById("pub-rows").insertAdjacentHTML("beforeend", '<div class="muted">No picture or video yet: design the post picture, or make a video.</div>');
+  const missing = have.filter(p => !allowed.includes(p) && p !== "YouTube");
+  document.getElementById("pub-rows").innerHTML = (rows || `<div class="muted">This post has no caption for ${allowed.join(", ")}. Add one in the post draft.</div>`)
+    + (missing.length ? `<div class="muted">${esc(missing.join(", "))}: not sent through ${name}.</div>` : "")
+    + (!pic && !pubVideos.length && rows ? '<div class="muted">No picture or video yet: design the post picture, or make a video.</div>' : "");
   const yt = document.getElementById("pub-yt");
-  if (!plats.includes("YouTube")) { yt.innerHTML = ""; return; }
-  const title = (document.getElementById("pp-title").value || document.getElementById("pp-idea").value.split("\n")[0] || "").trim().slice(0, 100);
-  yt.innerHTML = `<div class="ppsec">YouTube Shorts (by hand)</div>
+  if (!have.includes("YouTube")) { yt.innerHTML = ""; return; }
+  yt.innerHTML = `<div class="vl-sec">YouTube Shorts (by hand)</div>
     <label>Title <input id="yt-title" class="txt" maxlength="100" data-testid="yt-title" value="${esc(title)}"></label>
     <div class="dzrow"><button type="button" class="copybtn" onclick="copyText(document.getElementById('yt-title').value)">Copy title</button>
-      <button type="button" class="copybtn" onclick="copyText(post.captions.YouTube || '')">Copy description (YouTube caption)</button></div>
+      <button type="button" class="copybtn" onclick="copyText(pb.cur.captions.YouTube || '')">Copy description (YouTube caption)</button></div>
     <label>Video <select id="yt-video" data-testid="yt-video">${pubVideos.map(v => `<option value="${esc(v.path)}">${esc(v.name)}</option>`).join("") || '<option value="">No videos made yet</option>'}</select></label>
     <button type="button" data-testid="yt-open" onclick="safe(() => api().youtube_open(document.getElementById('yt-video').value))">Open YouTube Studio and the video's folder</button>
     <div class="muted">In YouTube Studio: Create > Upload videos, drag the video in, paste the title and description.</div>`;
+}
+function pbPostData() {
+  const c = pb.cur, caps = { ...c.captions };
+  document.querySelectorAll("#pub-rows textarea[data-cap]").forEach(t => { caps[t.dataset.cap] = t.value; });
+  return { title: c.title, idea: c.idea, captions: caps, image: c.image, path: c.path };
 }
 function pubWhen() { document.getElementById("pub-at").style.display = document.getElementById("pub-when").value === "schedule" ? "" : "none"; }
 const PUB_WORDS = { draft: "Saved as a draft in Buffer", scheduled: "Scheduled", sending: "Sending now", sent: "Posted",
@@ -1074,7 +1194,7 @@ function pubShow(recs) {
   document.getElementById("pub-results").innerHTML = (recs || []).map(r => {
     let w = PUB_WORDS[r.status] || r.status || "";
     if (r.status === "scheduled" && r.due_at) w += " for " + new Date(r.due_at).toLocaleString();
-    return `<div data-testid="pub-result-${esc(r.platform)}"><b>${esc(r.platform)}</b>: ${esc(w)}${r.error ? ` <span class="muted">(${esc(r.error)})</span>` : ""}${r.link ? ` <a href="${esc(r.link)}" target="_blank">open</a>` : ""}</div>`;
+    return `<div data-testid="pub-result-${esc(r.platform)}"><b>${esc(r.platform)}</b>: ${esc(w)}${r.error ? ` <span class="muted">(${esc(r.error)})</span>` : ""}${r.link ? ` <a href="${esc(r.link)}" target="_blank">open</a>` : ""}${r.note ? ` <span class="muted">(${esc(r.note)})</span>` : ""}${r.check_error ? ` <span class="muted">(${esc(r.check_error)})</span>` : ""}</div>`;
   }).join("") + (pubFolder && (recs || []).some(r => r.buffer_id) ? `<button type="button" class="copybtn" data-testid="pub-check" onclick="pubCheck()">Check status</button>` : "");
 }
 async function pubCheck() {
@@ -1086,14 +1206,18 @@ async function pubSend() {
     const v = d.querySelector("select").value;
     return v === "pic" ? { platform: d.dataset.pub, kind: "picture" } : { platform: d.dataset.pub, kind: "video", video: (pubVideos[+v.slice(1)] || {}).path };
   });
-  if (!items.length) { toast("Tick at least one of Facebook, Instagram or TikTok."); return; }
+  if (!items.length) { toast("Tick at least one platform to send to."); return; }
+  const ytt = document.getElementById("pub-yt-title"), youtube_title = ytt ? ytt.value.trim() : "";
   let due = "";
   if (when === "schedule") { if (!at) { toast("Pick a date and time."); return; } due = new Date(at).toISOString(); }
-  if (when === "now" && !confirmInline("pub-send", "Post now: it goes live straight away. Press Send to Buffer again to go ahead.")) return;
+  if (when === "now" && !confirmInline("pub-send", `Post now: it goes live straight away. Press Send to ${pubName()} again to go ahead.`)) return;
   const st = document.getElementById("pub-status");
-  const r = await safe(() => api().buffer_send(postData(), { when, due_at: due, items }));
+  if (!pb.cur) return;
+  const data = pbPostData();
+  const r = await safe(() => api().buffer_send(data, { when, due_at: due, items, youtube_title }));
   if (!r) return;
   pubFolder = r.path.split("/").slice(0, -1).join("/");
+  pb.cur.captions = data.captions;
   st.textContent = "Saved to " + r.path + ". Sending...";
   clearInterval(pubTimer);
   pubTimer = setInterval(async () => {
@@ -1101,7 +1225,11 @@ async function pubSend() {
     if (!j) { clearInterval(pubTimer); return; }
     st.textContent = j.error || j.stage;
     pubShow(j.results);
-    if (j.done) { clearInterval(pubTimer); if (!j.error) st.textContent = "Done. Saved to " + r.path; }
+    if (j.done) {
+      clearInterval(pubTimer); if (!j.error) st.textContent = "Done. Saved to " + r.path;
+      const fresh = await safe(() => api().posts_list()); if (fresh) { pb.list = fresh; pbDrawList(); }
+      const again = await safe(() => api().post_open(r.path)); if (again) { pb.cur = again; pubShow(again.published); }
+    }
   }, 1000);
 }
 let confirmArm = {};
@@ -1111,7 +1239,38 @@ function confirmInline(key, msg) {      // second press within 8 seconds goes ah
 }
 async function savePost() {
   const r = await safe(() => api().post_save(postData()));
-  if (r && r.ok) { toast("Saved: " + r.path); document.getElementById("pp-status").textContent = "Saved to " + r.path; }
+  if (r && r.ok) { post.path = r.path; toast("Saved: " + r.path); document.getElementById("pp-status").textContent = "Saved to " + r.path; }
+}
+/* ---------- saved posts: open one again (18 Dec) ---------- */
+async function savedPosts() {
+  if (!platforms.length) platforms = await safe(() => api().post_platforms()) || [];
+  const list = await safe(() => api().posts_list());
+  if (!list) return;
+  showTab("chat");
+  document.getElementById("postpanel").classList.add("open");
+  document.getElementById("pp-list").innerHTML = '<div class="ppsec">Saved posts</div>' + (list.length ? list.map((p, i) =>
+    `<div class="dzrow" data-testid="saved-post"><span style="flex:1"><b>${esc(p.title)}</b><br><span class="muted">${esc(p.created)} · ${esc(p.platforms)}${p.has_image ? "" : " · no picture"}${p.sent ? " · sent" : ""}</span></span>
+      <button type="button" data-i="${i}" data-testid="saved-open" onclick="openSaved(savedList[this.dataset.i].path)">Open</button></div>`).join("")
+    : '<div class="muted">No saved posts yet. Save one from a post draft first.</div>') +
+    '<div><button type="button" onclick="document.getElementById(\'pp-list\').innerHTML=\'\'">Hide the list</button></div>';
+  savedList = list;
+}
+let savedList = [];
+async function openSaved(path) {
+  const r = await safe(() => api().post_open(path));
+  if (!r) return;
+  post = { captions: { ...r.captions }, ai: {}, warn: {}, candidates: [], path: r.path,
+    images: r.image ? [{ rel_path: r.image.rel_path, filename: r.image.rel_path.split("/").pop(), why: r.image.why || "" }] : [] };
+  if (dzMode === "alone") { dzPostD = null; dzPostHist = []; } else { D = null; dzHist = []; }
+  document.getElementById("pp-title").value = r.title;
+  document.getElementById("pp-idea").value = r.idea;
+  document.getElementById("pp-plats").innerHTML = platforms.map(p =>
+    `<label><input type="checkbox" value="${esc(p)}" ${r.captions[p] ? "checked" : ""} onchange="drawCaptions()"> ${esc(p)}</label>`).join("");
+  document.getElementById("pp-list").innerHTML = "";
+  document.getElementById("pp-status").textContent = "Opened " + r.path + ". Saving or sending updates this post." +
+    (r.image_missing ? " Its picture isn't there any more: design or pick one." : "");
+  drawCaptions(); drawImages();
+  document.getElementById("postpanel").classList.add("open");
 }
 function stopChat() { if (chatId) safe(() => api().chat_stop(chatId)); if (postJobId) safe(() => api().chat_stop(postJobId)); }
 async function newConversation() {
@@ -1493,7 +1652,8 @@ async function dzOpen() {
   document.getElementById("designer").classList.add("open");
   if (!dzLayouts.length) dzLayouts = await safe(() => api().design_layouts()) || [];
   if (!dzStyle) dzStyle = await safe(() => api().design_style());
-  document.getElementById("dz-layout").innerHTML = dzLayouts.map(l => `<option value="${esc(l.id)}">${esc(l.name)}${l.own ? " (yours)" : ""}</option>`).join("");
+  document.getElementById("dz-layout").innerHTML = '<option value="blank" hidden>Blank canvas</option>' +
+    dzLayouts.map(l => `<option value="${esc(l.id)}">${esc(l.name)}${l.own ? " (yours)" : ""}</option>`).join("");
 }
 function dzClose() { document.getElementById("designer").classList.remove("open"); dzClosePick(); }
 /* The designer opens from a post ("post": saving makes it the post's picture) or from the menu ("alone": no post,
@@ -1534,9 +1694,9 @@ function vlApplyPlan() {
   vl.pics = p.pictures.map(x => ({path: x.path, face: x.face || null}));
   vlEl("cover").value = p.cover || ""; vlEl("back").value = p.backdrop || "";
   if (layout.script) vl.script = p.lines.join("\n"); else vl.lines = p.lines.slice();
-  vlEl("cta").value = p.cta || "";
+  vl.cta = p.cta || "";
   vlEl("editor").hidden = true; vlEl("tl").hidden = true; vl.tl = null;
-  vlDraw(); vlChosen(); vlPostNote();
+  vlDraw(); vlChosen(); vlPostNote(); vlTlOpen();
 }
 async function vlBackToPost() {
   vl.forPost = false; vlPostNote();
@@ -1573,11 +1733,12 @@ async function dzAi(ideaArg) {
   // 'Let the AI choose again' (no idea passed): a clearly different design from the one on screen (16 Dec)
   const again = !ideaArg && D ? { layout: D.layout, video: D.video ? D.video.layout : "",
     pictures: [...Object.values(D.picks || {}), ...(D.sizes["4:5"].layers.filter(l => l.src).map(l => l.src))] } : null;
-  const r = await safe(() => api().design_start(idea, chosen, again));
+  const cap = (typeof ticked === "function" ? ticked() : []).map(p => (post.captions || {})[p] || "").find(t => t.trim()) || "";   // 19 Dec: the AI reads the caption too
+  const r = await safe(() => api().design_start(idea, chosen, again, cap));
   if (!r) return;
   const st = document.getElementById("dz-status");
   if (!r.id) { st.textContent = r.error; if (!D && dzLayouts.length) { D = await safe(() => api().design_new(dzLayouts[0].id)); dzAfterNew(); } return; }
-  st.dataset.what = `The AI is choosing the layout, pictures and words (about ${r.info.read_seconds} s to read, then writing)...`;
+  st.dataset.what = `The AI is choosing the layout, pictures and words${r.info.kind ? " for a post it reads as: " + r.info.kind : ""} (about ${r.info.read_seconds} s to read, then writing)...`;
   dzBusy(st.dataset.what);
   const res = await runJob(r, null, st);
   dzBusy("");
@@ -1592,6 +1753,13 @@ async function dzAi(ideaArg) {
     (tooLong.length ? " Still too long to read in the grid: " + tooLong.map(n => n.split(" is too long")[0]).join(", ") + ". Shorten it." : "");
 }
 function dzAfterNew() { dzSel = -1; document.getElementById("dz-layout").value = D.layout; dzRender(); dzSide(); }
+async function dzBlank() {                           // 20 Dec: start your own layout from nothing
+  const d = await safe(() => api().design_blank());
+  if (!d) return;
+  if (D) dzPush();
+  D = d; dzAfterNew();
+  toast("A blank canvas. Add a background, text and pictures, then Save as layout.");
+}
 async function dzSwitchLayout(id) {
   if (!D || id === D.layout) return;
   dzPush(); D = await safe(() => api().design_switch(D, id)); dzAfterNew();
@@ -1777,17 +1945,26 @@ function dzAddText() {
     color: "#F3F1EC", align: "center", valign: "middle", upper: false, shadow: true });
   dzSel = lay.layers.length - 1; dzRender(); dzSide();
 }
-async function dzPickOpen(kind, cb) {
-  dzPickCb = cb;
-  document.getElementById("dz-picktitle").textContent = "Choose: " + (DZ_KIND_NAME[kind] || kind);
-  const rows = await safe(() => api().design_assets(kind)) || [];
+async function dzPickOpen(kind, cb) {                   // 19 Dec: opens on the layer's folder; buttons for every other
+  if (cb) dzPickCb = cb;
+  document.getElementById("dz-picktitle").textContent = "Choose: " + (kind === "all" ? "any picture" : DZ_KIND_NAME[kind] || kind);
+  document.getElementById("dz-pickfolders").innerHTML = [...Object.keys(DZ_KIND_NAME), "all"].map(k =>
+    `<button type="button" aria-pressed="${k === kind}" data-k="${k}" onclick="dzPickOpen(this.dataset.k)">${esc(k === "all" ? "All" : DZ_KIND_NAME[k])}</button>`).join("");
+  const ask = dzPickOpen.ask = (dzPickOpen.ask || 0) + 1;    // only the folder you clicked last is shown
+  let rows;
+  if (kind === "all") {
+    const parts = await Promise.all(Object.keys(DZ_KIND_NAME).map(k => safe(() => api().design_assets(k))));
+    rows = parts.flatMap((p, n) => (p || []).map(r => ({...r, subpath: DZ_KIND_NAME[Object.keys(DZ_KIND_NAME)[n]] + (r.subpath ? " / " + r.subpath : "")})));
+  } else rows = await safe(() => api().design_assets(kind)) || [];
+  if (ask !== dzPickOpen.ask) return;
   const g = document.getElementById("dz-pickgrid");
-  g.innerHTML = rows.map((r, i) => `<div class="card" ${r.too_big ? 'title="Too large to use. Save a smaller copy."' : `onclick="dzPicked(${i})"`} style="${r.too_big ? "opacity:.45;cursor:not-allowed" : ""}">
-    <img alt="" data-thumb="${esc(r.rel_path)}"><div>${esc(r.filename)}</div><span class="badge ${esc(r.status)}">${esc(r.too_big ? "too large" : r.subpath || r.status)}</span></div>`).join("")
-    || '<div class="muted">No pictures of this kind in your library.</div>';
+  g.dataset.kind = kind;
+  g.innerHTML = rows.map((r, i) => `<div class="card" onclick="dzPicked(${i})" ${r.big ? 'title="Very large: the app uses a smaller copy (made the first time; can take a moment)"' : ""}>
+    <img alt="" data-thumb="${esc(r.rel_path)}"><div>${esc(r.filename)}</div><span class="badge ${esc(r.status)}">${esc(r.subpath || r.status)}</span>${r.big ? '<span class="badge">smaller copy</span>' : ""}</div>`).join("")
+    || '<div class="muted">No pictures in this folder yet.</div>';
   g._rows = rows;
   document.getElementById("dz-pick").classList.add("open");
-  g.querySelectorAll("img[data-thumb]").forEach(async img => { const u = await safe(() => api().thumb(img.dataset.thumb)); if (u) img.src = u; else img.style.visibility = "hidden"; });
+  g.querySelectorAll("img[data-thumb]").forEach(async (img, i) => { const u = await safe(() => api().thumb(img.dataset.thumb, 160, !!rows[i].big)); if (u) img.src = u; else img.style.visibility = "hidden"; });
 }
 function dzPicked(i) { const r = document.getElementById("dz-pickgrid")._rows[i]; dzClosePick(); if (dzPickCb) dzPickCb(r.rel_path); }
 function dzClosePick() { document.getElementById("dz-pick").classList.remove("open"); }
@@ -1839,30 +2016,31 @@ function dzHideSaveLayout() { document.getElementById("dz-savelayout").style.dis
 async function dzSaveLayout() {
   const r = await safe(() => api().layout_save(D, document.getElementById("dz-lname").value, document.getElementById("dz-lwhen").value));
   if (!r) return;
+  if (r.id) { D.layout = r.id; D.layout_name = document.getElementById("dz-lname").value; }   // 20 Dec: now it's yours
   dzHideSaveLayout(); dzLayouts = await safe(() => api().design_layouts()) || dzLayouts; await dzOpen(); document.getElementById("dz-layout").value = D.layout;
   toast("Layout saved: " + r.path);
 }
 
 /* ---------- video layouts ---------- */
-const vl = {list: [], mood: "All", id: "", pics: [], lines: [], script: "", assets: {}, job: null, folder: "",
+const vl = {list: [], mood: "All", id: "", pics: [], lines: [], script: "", cta: "", assets: {}, job: null, folder: "",
   forPost: false, plan: null, planUsed: ""};
 const vlEl = id => document.getElementById("vl-" + id);
 async function vlAssets(kind) {
-  vl.assets[kind] = await safe(() => api().design_assets(kind)) || [];
+  vl.assets[kind] = await safe(() => kind === "all" ? api().video_media() : api().design_assets(kind)) || [];
   return vl.assets[kind];
 }
 function vlOptions(rows, first) {
   return `<option value="">${esc(first)}</option>` + rows.map(r => `<option value="${esc(r.rel_path)}">${esc((r.subpath ? r.subpath + " / " : "") + r.filename)}</option>`).join("");
 }
 const VL_CHOICES = {
-  move: [["still","Still"],["push","Zoom in"],["pull","Zoom out"],["pan_left","Pan left"],["pan_right","Pan right"],["rise","Move up"],["sink","Move down"],["tilt","Tilt"]],
-  enter: [["cut","Cut"],["flash","White flash"],["redflash","Red flash"],["fade","Melt in"],["black","From black"],["glitch","Glitch"],["shake","Shake"],["zoom","Punch zoom"],["blink","Blink open"]],
+  move: [["still","Still"],["push","Zoom in"],["pull","Zoom out"],["pan_left","Pan left"],["pan_right","Pan right"],["rise","Move up"],["sink","Move down"],["tilt","Tilt"],["creep","Slow creep in"],["breathe","Breathe"],["sway","Sway side to side"],["handheld","Handheld"],["drift_up","Drift up-right"],["drift_down","Drift down-left"],["push_pan","Zoom in and pan"],["pull_pan","Zoom out and pan"],["spiral","Spiral in"],["dutch","Tilted angle"],["whip_settle","Fling then settle"]],
+  enter: [["cut","Cut"],["flash","White flash"],["redflash","Red flash"],["fade","Melt in"],["black","From black"],["glitch","Glitch"],["shake","Shake"],["zoom","Punch zoom"],["blink","Blink open"],["wipe_left","Wipe left"],["wipe_right","Wipe right"],["wipe_up","Wipe up"],["slide_left","Slide left"],["slide_up","Slide up"],["whip","Whip pan"],["zoom_through","Zoom through"],["iris","Circle open"],["blinds","Blinds"],["tear","Torn edge"],["smoke","Smoke"],["flicker_in","Flicker in"]],
   focus: [["full","Whole picture"],["fill","Fill the screen"],["face","Face"],["speak","Face, room for words"],["top","Top"],["middle","Middle"],["bottom","Bottom"],["left","Left"],["right","Right"]],
   grade: [["colour","As drawn"],["mono","Black and white"],["redonly","Only red"],["cold","Cold"],["warm","Warm"],["blood","Blood"],["drain","Colour drains"],["bloom","Colour returns"]],
   text: [["fade","Fade"],["slam","Slam"],["words","Word by word"],["letters","Letter by letter"],["drip","Dripping"],["rise","Float up"],["type","Typed"],["shiver","Shiver"],["strike","Struck through"],["glitch","Glitch"]],
   colour: [["cream","Cream"],["blood","Red"],["gold","Gold"],["white","White"]],
   accent: [["gold","Gold"],["blood","Red"],["white","White"],["cream","Cream"]],
-  at: [["top","Top"],["middle","Middle"],["bottom","Bottom"]],
+  at: [["top","Top"],["middle","Middle"],["bottom","Bottom"],["custom","Where you dragged them"]],
   pic: [...[0,1,2,3,4,5].map(i => [String(i), "Picture " + (i + 1)]), ["cover","Book cover"], ["black","Black screen"]],
   line: [["","No words"], ...[0,1,2,3,4,5].map(i => [String(i), "Line " + (i + 1)])],
   per_word: [["0.28","Quick"],["0.36","Normal"],["0.45","Slow"]]
@@ -1876,10 +2054,8 @@ function vlSelect(kind, value, attrs, label) {
 function vlFxBoxes(on, attrs) {
   return `<div class="vl-fx">${VL_FX.map(f => `<label><input type="checkbox" ${attrs} data-fx="${f}"${(on || []).includes(f) ? " checked" : ""} onchange="vlSetFx(this)">${f}</label>`).join("")}</div>`;
 }
-function vlEditStyle() {                               // one Edit button: the timeline, or the form for quote and talking styles
-  const layout = vl.list.find(l => l.id === vl.id);
-  if (!layout) return;
-  if (layout.script) vlEdit(); else vlTimeline();
+function vlEditStyle() {                               // 19 Dec: every style opens the timeline
+  if (vl.list.find(l => l.id === vl.id)) vlTimeline();
 }
 async function vlEdit() {
   const box = vlEl("editor");
@@ -1940,7 +2116,55 @@ async function vlDelete() {
   await safe(() => api().video_layout_delete(vl.id));
   vl.id = ""; await vlLoad();
 }
-function vlStartHere() { vlEl("start").value = vlEl("player").currentTime.toFixed(1); }
+function vlStartHere() { vlEl("start").value = vlEl("player").currentTime.toFixed(1); vlSongDraw(); vlWave(); }
+// ---------- 19 Dec: the song editor: drag its start and end on the whole song ----------
+function vlSongSpan() {                                   // [start, end] in seconds
+  const secs = vl.song ? vl.song.seconds : 0, a = Math.max(0, Math.min(secs, Number(vlEl("start").value) || 0));
+  const len = Number(vlEl("length").value) || 0;
+  return [a, len > 0 ? Math.min(secs, a + len) : Math.min(secs, a + 90)];
+}
+function vlSongDraw() {
+  const cv = vlEl("songwave");
+  if (!cv || !vl.song || vlEl("song").hidden) return;
+  cv.width = Math.max(200, cv.clientWidth || 600);
+  const g = cv.getContext("2d"), w = cv.width, h = cv.height, pk = vl.song.peaks, secs = vl.song.seconds;
+  const [a, b] = vlSongSpan(), xa = a / secs * w, xb = b / secs * w;
+  g.clearRect(0, 0, w, h);
+  for (let x = 0; x < w; x++) {
+    const v = Math.max(1, (pk[Math.floor(x / w * pk.length)] || 0) * (h - 6));
+    g.fillStyle = x >= xa && x <= xb ? "#c8a45c" : "#5a4a3a";
+    g.fillRect(x, (h - v) / 2, 1, v);
+  }
+  g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, xa, h); g.fillRect(xb, 0, w - xb, h);
+  g.fillStyle = "#C9B48A"; g.fillRect(xa - 1, 0, 3, h); g.fillRect(xb - 1, 0, 3, h);
+}
+async function vlSongLoad() {
+  vl.song = await safe(() => api().video_song_wave()) || null;
+  vlEl("song").hidden = !vl.song; vlSongDraw();
+}
+document.addEventListener("pointerdown", ev => {
+  const cv = ev.target.id === "vl-songwave" ? ev.target : null;
+  if (!cv || !vl.song) return;
+  ev.preventDefault();
+  const r = cv.getBoundingClientRect(), secs = vl.song.seconds, at = e => Math.max(0, Math.min(secs, (e.clientX - r.left) / r.width * secs));
+  const [a0, b0] = vlSongSpan(), t0 = at(ev), px = 6 / r.width * secs;
+  const what = Math.abs(t0 - a0) <= px ? "start" : Math.abs(t0 - b0) <= px ? "end" : (t0 > a0 && t0 < b0) ? "both" : "start";
+  const set = (a, b) => {
+    a = Math.max(0, Math.min(a, secs - .5)); b = Math.max(a + .5, Math.min(b, secs, a + 90));
+    vlEl("start").value = a.toFixed(1); vlEl("length").value = (b - a).toFixed(1); vlSongDraw();
+  };
+  const move = e => {
+    const t = at(e);
+    if (what === "start") set(t, b0); else if (what === "end") set(a0, t); else set(a0 + t - t0, b0 + t - t0);
+  };
+  move(ev);
+  const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); vlWave(); };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+});
+function vlSongSettings() {
+  return {volume: (Number(vlEl("songvol").value) || 0) / 100, fade_in: Number(vlEl("fadein").value) || 0,
+          fade_out: vlEl("fadeout").value === "" ? .4 : Number(vlEl("fadeout").value) || 0};
+}
 async function vlLoad() {
   vl.list = await safe(() => api().video_layouts()) || [];
   if (!vl.list.some(l => l.id === vl.id)) vl.id = vl.list.length ? vl.list[0].id : "";
@@ -1950,13 +2174,20 @@ async function vlLoad() {
     vlEl(el).value = keep;
   }
   await vlKind(); vlDraw(); vlChosen();
-  if (vl.plan) vlApplyPlan(); else vlPostNote();
+  if (vl.plan) vlApplyPlan(); else { vlPostNote(); if (!vl.tl) vlTlOpen(); }      // 19 Dec: the editor is open
 }
-async function vlKind() { vlEl("add").innerHTML = vlOptions(await vlAssets(vlEl("kind").value), "Add a picture..."); }
-function vlPick(id) {
-  vl.id = id; vlEl("editor").hidden = true; vlEl("tl").hidden = true; vl.tl = null; if (vlEl("beat").value === "-1") vlEl("beat").value = "2";
-  if (vlEl("beat").value === "-1") vlEl("beat").value = "2";
-  vlDraw();
+async function vlKind() {
+  const kind = vlEl("kind").value, rows = await vlAssets(kind);
+  if (kind !== "all") { vlEl("add").innerHTML = vlOptions(rows, "Add a picture..."); return; }
+  const groups = {};                                    // 19 Dec: every Media folder, one group each
+  rows.forEach(r => (groups[r.category] = groups[r.category] || []).push(r));
+  vlEl("add").innerHTML = '<option value="">Add a picture...</option>' + Object.keys(groups).map(g =>
+    `<optgroup label="${esc(g)}">${groups[g].map(r => `<option value="${esc(r.rel_path)}">${esc((r.subpath ? r.subpath + " / " : "") + r.filename)}</option>`).join("")}</optgroup>`).join("");
+}
+function vlPick(id) {                                   // 19 Dec: picking a style opens it in the editor
+  vlLiveStop();
+  vl.id = id; vlEl("editor").hidden = true; vl.tl = null;
+  vlDraw(); vlTlOpen();
 }
 function vlMood(m) { vl.mood = m; vlDraw(); }
 function vlDraw() {
@@ -1966,11 +2197,6 @@ function vlDraw() {
     `<button type="button" class="vl-card" aria-pressed="${l.id === vl.id}" data-id="${esc(l.id)}" onclick="vlPick(this.dataset.id)"><span>${esc(l.name)}</span><small>${esc(l.mood)}, ${l.script ? "length follows your words" : `about ${l.seconds} s`}</small><small>${esc(l.about)}</small></button>`).join("");
   const layout = vl.list.find(l => l.id === vl.id);
   vlEl("delete").hidden = !(layout && layout.own);
-  vlEl("lines").innerHTML = layout && layout.script
-    ? `<div class="muted">${layout.one_word ? "One sentence on each line. Each line gets the next picture, and words show one at a time. Put *stars* round names to colour them. Add your narration under Sound." : `One screen on each line. For speech, start with the name: <b>Mira: your words</b>. The first name uses picture 1, the second name picture 2. Put | where you want a pause. Up to 90 seconds.`}</div>
-       <textarea id="vl-script" data-testid="vl-script" rows="8" placeholder="${esc(layout.example)}" oninput="vl.script = this.value">${esc(vl.script)}</textarea>`
-    : (layout ? layout.hints : []).map((hint, i) =>
-    `<label>Line ${i + 1}<input class="txt" data-i="${i}" placeholder="${esc(hint)}" value="${esc(vl.lines[i] || "")}" oninput="vl.lines[this.dataset.i] = this.value"></label>`).join("");
 }
 function vlAdd(rel) {
   if (!rel) return;
@@ -1996,13 +2222,13 @@ async function vlFile(kind) {
   vlEl(kind).textContent = r.name;
   if (kind === "audio") {
     const src = await safe(() => api().video_audio_data());
-    vlEl("player").src = src || ""; vlEl("player").hidden = !src; vlEl("start").value = 0;
-    vlWave();
+    vlEl("player").src = src || ""; vlEl("player").hidden = !src; vlEl("start").value = 0; vlEl("length").value = "";
+    live.song = null; vlWave(); vlSongLoad();
   }
 }
 async function vlClear(kind) {
   await safe(() => api().video_clear_file(kind)); vlEl(kind).textContent = "None";
-  if (kind === "audio") { vlEl("player").removeAttribute("src"); vlEl("player").hidden = true; vl.wave = null; if (vl.tl) vlTlDraw(); }
+  if (kind === "audio") { vlEl("player").removeAttribute("src"); vlEl("player").hidden = true; vl.wave = null; vl.song = null; live.song = null; vlEl("song").hidden = true; if (vl.tl) vlTlDraw(); }
 }
 function vlStop() { if (vl.job) safe(() => api().chat_stop(vl.job)); }
 async function vlMake(preview) {
@@ -2012,7 +2238,8 @@ async function vlMake(preview) {
   if (!vl.pics.length && !vlEl("cover").value) { toast("Add at least one picture."); return; }
   const spec = {layout: vl.id, pictures: vl.pics.map(p => ({path: p.path, face: p.face})), cover: vlEl("cover").value,
     backdrop: vlEl("back").value,
-    start: Number(vlEl("start").value) || 0, song_seconds: Number(vlEl("length").value) || 0, beat: Number(vlEl("beat").value), scenes: (!vlEl("tl").hidden && vl.tl) ? vl.tl.scenes : [], lines: layout.script ? vl.script.split("\n") : layout.hints.map((h, i) => vl.lines[i] || ""), cta: vlEl("cta").value};
+    start: Number(vlEl("start").value) || 0, song_seconds: Number(vlEl("length").value) || 0, beat: Number(vlEl("beat").value), scenes: vl.tl ? vl.tl.scenes : [], lines: [], cta: "",
+    song: vlSongSettings(), sfx: (vl.sfx || []).map(x => ({path: x.path, at: x.at, volume: x.volume}))};
   chatBusy = true;
   const r = await safe(() => api().video_layout_start(spec, preview));
   if (!r) { chatBusy = false; return; }
@@ -2043,17 +2270,272 @@ async function vlMake(preview) {
 Object.assign(vl, {tl: null, tlSel: -1, pps: 60, snap: true, wave: null});
 const vlChoice = (kind, v) => { const r = VL_CHOICES[kind].find(x => x[0] === String(v)); return r ? r[1] : String(v); };
 const vlSecs = s => Number(s.seconds) || 1.5;
-async function vlTimeline() {
+async function vlTimeline() {                          // Edit this style / Close: show or hide the editor, keeping your changes
   const box = vlEl("tl");
-  if (!box.hidden) { box.hidden = true; vl.tl = null; if (vlEl("beat").value === "-1") vlEl("beat").value = "2"; return; }
+  if (!box.hidden) { vlLiveStop(); box.hidden = true; return; }
+  if (vl.tl) { box.hidden = false; vlEl("editor").hidden = true; vlTlDraw(); return; }
+  await vlTlOpen();
+}
+async function vlTlOpen() {                             // 19 Dec: a style's scenes in the editor; all words are typed here
   const layout = vl.list.find(l => l.id === vl.id);
   if (!layout) return;
-  const d = await safe(() => api().video_layout_get(vl.id));
-  if (!d) return;
-  vl.tl = {name: layout.own ? layout.name : layout.name + " (mine)", scenes: JSON.parse(JSON.stringify(d.scenes))};
-  vl.tlSel = 0; box.hidden = false; vlEl("editor").hidden = true; vlEl("beat").value = "-1";
-  vlTlDraw(); await vlWave();
+  let d;
+  if (layout.script) {                                  // quote, talking, narrated: example scenes (or the post's lines)
+    const seed = (vl.script.trim() ? vl.script : layout.example || "Your words").split("\n").filter(x => x.trim());
+    d = await safe(() => api().video_script_scenes(vl.id, seed.length ? seed : ["Your words"]));
+  } else d = await safe(() => api().video_layout_get(vl.id));
+  if (!d || vl.id !== layout.id) return;
+  const scenes = JSON.parse(JSON.stringify(d.scenes));
+  scenes.forEach(s => {                                 // a post's words go into their scenes; the style's examples show greyed
+    if (s.line === undefined || s.line === null) return;
+    const said = (vl.lines[s.line] || "").trim();
+    if (said && !s.words) s.words = said;
+    s.hint = layout.hints[s.line] || "";
+    delete s.line;
+  });
+  const last = scenes[scenes.length - 1], cta = (vl.cta || "").trim();
+  if (cta && last && !last.words && !last.say) Object.assign(last, {words: cta, at: "bottom", text: last.text || "fade"});
+  else if (cta && last)                                 // the last scene has words: the call to action gets its own
+    scenes.push({...JSON.parse(JSON.stringify(last)), seconds: 1.5, enter: "cut", words: cta, at: "bottom", text: "fade", say: undefined, hint: ""});
+  vl.lines = []; vl.script = ""; vl.cta = "";
+  vl.tl = {name: layout.own ? layout.name : layout.name + " (mine)", scenes, script: !!layout.script};
+  vl.tlSel = 0; vlEl("tl").hidden = false; vlEl("editor").hidden = true; vlEl("beat").value = "-1";
+  vl.playT = 0; vl.sfxSel = null;
+  vlTlDraw(); vlSfxLoad(); await vlWave();
 }
+// ---------- 19 Dec: the live preview: plays the timeline in the window ----------
+const LIVE_NOTE = "Plays your timeline with the music and sound effects, words with their effects. Click the time ruler to jump there. Grain, smoke, rain and the other picture effects, and the fancier scene changes, show only in the made video.";
+const live = {ctx: null, bufs: {}, song: null, parts: null, key: "", imgs: [], words: [], corners: null,
+              playing: false, start: 0, from: 0, nodes: [], raf: 0, note: ""};
+const vlClock = t => `${(Math.round(t * 10) / 10).toFixed(1)} s`;
+const vlImg = src => new Promise(res => { if (!src) { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+function vlLiveNote(t) { live.note = t || ""; const n = document.getElementById("tl-livenote"); if (n) n.textContent = live.note || LIVE_NOTE; }
+function vlLiveSpec() {
+  const layout = vl.list.find(l => l.id === vl.id) || {hints: []};
+  return {layout: vl.id, scenes: vl.tl.scenes, pictures: vl.pics.map(p => ({path: p.path, face: p.face})), cover: vlEl("cover").value,
+    backdrop: vlEl("back").value, cta: "", lines: []};
+}
+function vlLiveTimes() { let t = 0; return vl.tl.scenes.map(s => { const a = t; t += vlSecs(s); return [a, t]; }); }
+async function vlLiveReady() {
+  const spec = vlLiveSpec(), key = JSON.stringify(spec);
+  if (live.parts && live.key === key) return true;
+  if (!vl.pics.length && !vlEl("cover").value) { vlLiveNote("Add a picture first (under Pictures)."); return false; }
+  vlLiveNote("Getting the preview ready...");
+  const d = await safe(() => api().video_live(spec));
+  if (!d) { vlLiveNote("The preview couldn't be made."); return false; }
+  live.imgs = await Promise.all(d.images.map(vlImg));
+  live.words = await Promise.all(d.scenes.map(s => Promise.all((s.frames || []).map(f => vlImg(f.src)))));
+  live.corners = await vlImg(d.corners);
+  live.parts = d; live.key = key; vlLiveNote(""); return true;
+}
+function vlLiveShow() {                                   // the frame at the playhead, if the preview is up to date
+  const cv = document.getElementById("tl-live");
+  if (!cv) return;
+  if (live.parts && live.key === JSON.stringify(vlLiveSpec())) { vlLiveDraw(vl.playT || 0); return; }
+  const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = "#c8a45c"; g.font = "16px serif"; g.textAlign = "center"; g.fillText("Press Play", cv.width / 2, cv.height / 2);
+}
+function vlLiveScene(g, W, H, i, u, p, extra, dx, dy) {    // scene i's picture, moved the way the video moves it
+  const s = vl.tl.scenes[i], part = live.parts.scenes[i], im = part && part.img !== null ? live.imgs[part.img] : null;
+  if (!im) { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); return; }
+  const move = s.move || "push", cover = part.cover, PI = Math.PI;
+  let [cx, cy, z] = part.focus;
+  if (!cover && s.pos) [cx, cy] = s.pos;
+  z *= Math.max(1, cover ? 1 : (s.zoom || 1));
+  let e = p * p * (3 - 2 * p); if (part.gentle) e *= .4;
+  z *= 1.04;
+  if (move === "push") z *= 1 + .22 * e;
+  else if (move === "pull") z *= 1.25 - .22 * e;
+  else if (move === "pan_left" || move === "pan_right") { z *= 1.18; cx += (e - .5) * (move === "pan_right" ? .14 : -.14); }
+  else if (move === "rise" || move === "sink") { z *= 1.18; cy += (.5 - e) * (move === "rise" ? .14 : -.14); }
+  else if (move === "tilt") z *= 1.2;
+  else if (move === "creep") z *= 1 + .07 * p;
+  else if (move === "breathe") z *= 1.05 + .05 * Math.sin(p * PI * 2 * Math.max(1, Math.round(u / 2.5 + .5)));
+  else if (move === "sway") { z *= 1.16; cx += .06 * Math.sin(p * PI * 2); }
+  else if (move === "handheld") { z *= 1.06; cx += .006 * (Math.sin(u * 7.1) + Math.sin(u * 12.7 + 1)); cy += .006 * (Math.sin(u * 8.3 + 2) + Math.sin(u * 13.9)); }
+  else if (move === "drift_up" || move === "drift_down") { z *= 1.2; cx += (e - .5) * .1; cy += (.5 - e) * (move === "drift_up" ? .1 : -.1); }
+  else if (move === "push_pan") { z *= 1.12 + .16 * e; cx += (e - .5) * .12; }
+  else if (move === "pull_pan") { z *= 1.3 - .16 * e; cx += (.5 - e) * .12; }
+  else if (move === "spiral") z *= 1.12 + .2 * e;
+  else if (move === "dutch") z *= 1.2 + .08 * e;
+  else if (move === "whip_settle") { const k = Math.max(0, 1 - p * 3); z *= 1.1 + .05 * k; cx += .18 * k * k; }
+  if (cover) z = 1 + .03 * (1 - e);
+  const iw = im.naturalWidth, ih = im.naturalHeight, k = Math.max(W / iw, H / ih) * Math.max(1, z * (extra || 1));
+  const bw = W / k, bh = H / k;
+  const x = Math.min(Math.max(cx * iw + (dx || 0) / k - bw / 2, 0), iw - bw), y = Math.min(Math.max(cy * ih + (dy || 0) / k - bh / 2, 0), ih - bh);
+  const turn = {tilt: (e - .5) * 5, spiral: (e - .5) * 7, dutch: -4 - 2 * e}[move];
+  if (turn !== undefined && !cover) {
+    const r = Math.abs(turn) * PI / 180, f = (Math.cos(r) + (H / W) * Math.sin(r)) * 1.03;   // a little extra: no black corners
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-turn * PI / 180); g.scale(f, f);
+    g.drawImage(im, x, y, bw, bh, -W / 2, -H / 2, W, H); g.restore();
+  } else g.drawImage(im, x, y, bw, bh, 0, 0, W, H);
+}
+const LIVE_CHANGES = {wipe_left: .55, wipe_right: .55, wipe_up: .55, slide_left: .5, slide_up: .5, whip: .38, zoom_through: .6,
+                      iris: .65, blinds: .6, tear: .6, smoke: .8, flicker_in: .5};
+function vlLiveDraw(t) {
+  const cv = document.getElementById("tl-live");
+  if (!cv || !live.parts || !vl.tl) return;
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, times = vlLiveTimes(), sc = vl.tl.scenes;
+  if (!times.length) return;
+  const total = times[times.length - 1][1];
+  t = Math.max(0, Math.min(t, total - .001));
+  let i = times.findIndex(([a, b]) => t >= a && t < b); if (i < 0) i = times.length - 1;
+  const [a, b] = times[i], len = b - a, u = t - a, p = len ? u / len : 0, enter = i ? (sc[i].enter || "cut") : (sc[i].enter === "black" ? "black" : "cut");
+  const prev = () => { if (i < 1) { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); } else { const [pa, pb] = times[i - 1]; vlLiveScene(g, W, H, i - 1, pb - pa, 1); } };
+  const here = (extra, dx, dy) => vlLiveScene(g, W, H, i, u, p, extra, dx, dy);
+  const d = LIVE_CHANGES[enter] || .5, k = Math.min(1, u / d), ease = k * k * (3 - 2 * k);
+  g.globalAlpha = 1;
+  if (enter === "shake" && u < .3) { const m = 70 * W / 1080 * (1 - u / .3); here(1.1, (Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m); }
+  else if (enter === "zoom" && u < .35) here(1.35 - .35 * (u / .35));
+  else if (enter === "black" || enter === "blink" || enter === "flash" || enter === "redflash" || enter === "glitch" || enter === "cut") {
+    here();
+    if (enter === "black" && u < .5) { g.fillStyle = `rgba(0,0,0,${1 - u / .5})`; g.fillRect(0, 0, W, H); }
+    if (enter === "blink" && u < .35) { const h2 = H / 2 * (1 - u / .35); g.fillStyle = "#000"; g.fillRect(0, 0, W, h2); g.fillRect(0, H - h2, W, h2); }
+    if ((enter === "flash" || enter === "redflash") && u < .3) { g.fillStyle = enter === "flash" ? `rgba(255,255,255,${1 - u / .3})` : `rgba(166,40,28,${.85 * (1 - u / .3)})`; g.fillRect(0, 0, W, H); }
+    if (enter === "glitch" && u < .25) { for (let n = 0; n < 6; n++) { const y = Math.random() * H, h = 6 + Math.random() * 30, off = (Math.random() * 2 - 1) * 24; g.drawImage(cv, 0, y, W, h, off, y, W, h); } }
+  } else if (k >= 1) here();
+  else if (enter === "wipe_left" || enter === "wipe_right" || enter === "wipe_up") {
+    prev(); g.save(); g.beginPath();
+    if (enter === "wipe_left") g.rect(W * (1 - ease), 0, W * ease, H); else if (enter === "wipe_right") g.rect(0, 0, W * ease, H); else g.rect(0, H * (1 - ease), W, H * ease);
+    g.clip(); here(); g.restore();
+  } else if (enter === "slide_left" || enter === "whip" || enter === "slide_up") {
+    const up = enter === "slide_up";
+    g.save(); g.translate(up ? 0 : -W * ease, up ? -H * ease : 0); prev(); g.restore();
+    g.save(); g.translate(up ? 0 : W * (1 - ease), up ? H * (1 - ease) : 0); here(); g.restore();
+  } else if (enter === "iris") {
+    prev(); g.save(); g.beginPath(); g.arc(W / 2, H / 2, Math.hypot(W, H) / 2 * ease, 0, Math.PI * 2); g.clip(); here(); g.restore();
+  } else { prev(); g.globalAlpha = ease; here(); g.globalAlpha = 1; }          // melt in, and the simplified ones
+  const fr = (live.parts.scenes[i] && live.parts.scenes[i].frames) || [];     // the words at this moment, as the video draws them
+  let j = -1;
+  for (let n = 0; n < fr.length && fr[n].t <= u + 1e-6; n++) j = n;
+  const wim = j >= 0 && fr[j].box ? (live.words[i] || [])[j] : null;
+  if (wim) { const kx = W / live.parts.size[0], b = fr[j].box; g.drawImage(wim, b[0] * kx, b[1] * kx, (b[2] - b[0]) * kx, (b[3] - b[1]) * kx); }
+  if (live.corners) g.drawImage(live.corners, 0, 0, W, H);
+}
+function vlLiveHead() {
+  const h = document.getElementById("tl-play"), tm = document.getElementById("tl-time");
+  if (h) h.style.left = (70 + (vl.playT || 0) * vl.pps) + "px";
+  if (tm) tm.textContent = vlClock(vl.playT || 0);
+}
+async function vlAudioReady() {
+  if (!live.ctx) live.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try { await live.ctx.resume(); } catch (e) {}
+  return live.ctx;
+}
+async function vlDecode(url) {
+  try { return await live.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); } catch (e) { return null; }
+}
+async function vlSfxBuf(path) {
+  if (live.bufs[path] !== undefined) return live.bufs[path];
+  const src = await safe(() => api().video_sfx_data(path));
+  live.bufs[path] = src ? await vlDecode(src) : null;
+  return live.bufs[path];
+}
+async function vlLivePlay() {
+  if (!(await vlLiveReady())) return;
+  const ctx = await vlAudioReady(), times = vlLiveTimes(), total = times.length ? times[times.length - 1][1] : 0;
+  if ((vl.playT || 0) >= total - .05) vl.playT = 0;
+  const from = vl.playT || 0, src = vlEl("player").getAttribute("src");
+  if (src && vlEl("audio").textContent !== "None" && !live.song) { vlLiveNote("Getting the song ready..."); live.song = await vlDecode(src); vlLiveNote(""); }
+  const fx = [];
+  for (const x of vl.sfx || []) { const buf = await vlSfxBuf(x.path); if (buf) fx.push([x, buf]); }
+  const now = ctx.currentTime + .08;
+  live.nodes = [];
+  if (live.song && src && vlEl("audio").textContent !== "None") {
+    const set = vlSongSettings(), [a, b] = vlSongSpan(), end = Number(vlEl("length").value) ? Math.min(total, b - a) : total;
+    if (end > from) {
+      const n = ctx.createBufferSource(), gn = ctx.createGain(), fi = set.fade_in, fo = Math.min(set.fade_out, end);
+      const gain = t => set.volume * (fi > 0 ? Math.min(1, t / fi) : 1) * (fo > 0 ? Math.min(1, Math.max(0, (end - t) / fo)) : 1);
+      n.buffer = live.song; n.connect(gn).connect(ctx.destination);
+      gn.gain.setValueAtTime(gain(from), now);
+      for (let t = from + .05; t < end; t += .05) gn.gain.linearRampToValueAtTime(gain(t), now + t - from);
+      n.start(now, a + from, end - from); live.nodes.push(n);
+    }
+  }
+  for (const [x, buf] of fx) {
+    if (x.at + buf.duration <= from || x.at >= total) continue;
+    const n = ctx.createBufferSource(), gn = ctx.createGain();
+    n.buffer = buf; gn.gain.value = x.volume; n.connect(gn).connect(ctx.destination);
+    n.start(now + Math.max(0, x.at - from), Math.max(0, from - x.at)); live.nodes.push(n);
+  }
+  live.playing = true; live.start = now; live.from = from;
+  const btn = document.getElementById("tl-playbtn"); if (btn) btn.textContent = "Pause";
+  const tick = () => {
+    if (!live.playing) return;
+    const t = live.from + Math.max(0, ctx.currentTime - live.start);
+    if (t >= total) { vl.playT = total; vlLiveStop(); vlLiveDraw(total); vlLiveHead(); return; }
+    vl.playT = t; vlLiveDraw(t); vlLiveHead();
+    live.raf = requestAnimationFrame(tick);
+  };
+  live.raf = requestAnimationFrame(tick);
+}
+function vlLiveStop() {
+  live.playing = false; cancelAnimationFrame(live.raf);
+  live.nodes.forEach(n => { try { n.stop(); } catch (e) {} }); live.nodes = [];
+  const btn = document.getElementById("tl-playbtn"); if (btn) btn.textContent = "Play";
+}
+function vlLiveToggle() { if (live.playing) vlLiveStop(); else vlLivePlay(); }
+async function vlLiveSeek(t) {
+  const was = live.playing;
+  if (was) vlLiveStop();
+  const times = vlLiveTimes(), total = times.length ? times[times.length - 1][1] : 0;
+  vl.playT = Math.max(0, Math.min(total, t)); vlLiveHead();
+  if (was) { vlLivePlay(); return; }
+  if (await vlLiveReady()) vlLiveDraw(vl.playT);
+}
+// ---------- 19 Dec: your sound effects on the timeline ----------
+async function vlSfxLoad(again) {
+  if (vl.sfxFiles && !again) return;
+  vl.sfxFiles = await safe(() => api().video_sfx_list()) || [];
+  if (vl.tl) vlTlDraw();
+}
+function vlSfxAdd() {
+  const path = document.getElementById("tl-sfxpick").value, f = (vl.sfxFiles || []).find(x => x.path === path);
+  if (!f) { toast("Put sound files in Media\\Sound Effects, then press Refresh."); return; }
+  vl.sfx = vl.sfx || [];
+  vl.sfx.push({path: f.path, name: f.name, seconds: f.seconds, at: Math.round((vl.playT || 0) * 100) / 100, volume: 1});
+  vl.sfxSel = vl.sfx.length - 1; vlTlDraw();
+}
+function vlSfxSet(k, v) {
+  const x = vl.sfx && vl.sfx[vl.sfxSel];
+  if (!x) return;
+  if (k === "at") x.at = Math.max(0, Math.min(90, Number(v) || 0)); else x.volume = Math.max(0, Math.min(1.5, (Number(v) || 0) / 100));
+  vlTlDraw();
+}
+function vlSfxDrop() { vl.sfx.splice(vl.sfxSel, 1); vl.sfxSel = null; vlTlDraw(); }
+async function vlSfxPlay() {
+  const x = vl.sfx && vl.sfx[vl.sfxSel];
+  if (!x) return;
+  const ctx = await vlAudioReady(), buf = await vlSfxBuf(x.path);
+  if (!buf) { toast("That sound can't be played here."); return; }
+  const n = ctx.createBufferSource(), gn = ctx.createGain();
+  n.buffer = buf; gn.gain.value = x.volume; n.connect(gn).connect(ctx.destination); n.start();
+}
+document.addEventListener("pointerdown", ev => {           // drag a sound effect along its row
+  const el = vl.tl && ev.target.closest && ev.target.closest("#vl-tl .tl-sfx");
+  if (!el) return;
+  ev.preventDefault();
+  const k = Number(el.dataset.k), x = vl.sfx[k], x0 = ev.clientX, at0 = x.at;
+  let moved = false;
+  if (k !== vl.sfxSel) { vl.sfxSel = k; vlTlDraw(); }
+  const move = e => {
+    const dx = e.clientX - x0;
+    if (Math.abs(dx) > 3) moved = true;
+    const c = moved && document.querySelector(`#vl-tl .tl-sfx[data-k="${k}"]`);
+    if (c) c.style.transform = `translateX(${dx}px)`;
+  };
+  const up = e => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    if (moved) { x.at = Math.max(0, Math.min(90, Math.round(vlSnap(at0 + (e.clientX - x0) / vl.pps) * 100) / 100)); vlTlDraw(); }
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+});
+document.addEventListener("pointerdown", ev => {           // click the time ruler to move the playhead
+  const r = vl.tl && ev.target.closest && ev.target.closest("#vl-tl .tl-row.ruler");
+  if (!r) return;
+  const inner = r.closest(".tl-inner").getBoundingClientRect();
+  vlLiveSeek((ev.clientX - inner.left - 70) / vl.pps);
+});
 async function vlWave() {
   if (vlEl("audio").textContent === "None") { const had = !!vl.wave; vl.wave = null; if (vl.tl && had) vlTlDraw(); return; }   // nothing changed, so no second redraw
   vl.wave = await safe(() => api().video_wave(Number(vlEl("start").value) || 0, Number(vlEl("length").value) || 0)) || null;
@@ -2070,29 +2552,56 @@ function vlTlDraw() {
   const oldScroll = vlEl("tl").querySelector(".tl-scroll"), keepX = oldScroll ? oldScroll.scrollLeft : 0;
   const pane = vlEl("tl").closest("#vl-left"), keepY = pane ? pane.scrollTop : 0;
   const box = vlEl("tl"), sc = vl.tl.scenes, pps = vl.pps, L = 70, layout = vl.list.find(l => l.id === vl.id) || {hints: []};
-  const total = sc.reduce((a, s) => a + vlSecs(s), 0), wave = vl.wave ? vl.wave.seconds : 0, span = Math.max(total, wave);
+  const total = sc.reduce((a, s) => a + vlSecs(s), 0), wave = vl.wave ? vl.wave.seconds : 0;
+  const span = Math.max(total, wave, ...(vl.sfx || []).map(x => x.at + (x.seconds || .5)));
   let t = 0; const starts = sc.map(s => { const a = t; t += vlSecs(s); return a; });
   const every = pps < 40 ? 10 : pps < 80 ? 5 : 2;
   const ticks = Array.from({length: Math.ceil(span) + 1}, (_, k) => `<div class="tl-tick" style="left:${L + k * pps}px">${k % every === 0 ? `<span>${k}s</span>` : ""}</div>`).join("");
   const clip = (i, cls, text) => `<div class="tl-clip ${cls}${i === vl.tlSel ? " sel" : ""}" data-i="${i}" title="${esc(text)}" style="left:${L + starts[i] * pps}px;width:${Math.max(14, vlSecs(sc[i]) * pps - 2)}px">${esc(text)}<div class="tl-h" ${cls === "words" ? "hidden" : ""}></div></div>`;
   const pics = sc.map((s, i) => clip(i, "pic", `${i + 1}. ${vlChoice("pic", s.pic)}, ${vlChoice("move", s.move || "push")}`)).join("");
-  const words = sc.map((s, i) => (s.line === undefined || s.line === null) && !s.words ? "" :
-    clip(i, "words", s.words || vl.lines[s.line] || layout.hints[s.line] || "Line " + (s.line + 1))).join("");
+  const words = sc.map((s, i) => !s.words && !s.say ? "" : clip(i, "words", s.say || s.words)).join("");
   const beats = vl.wave ? vl.wave.beats.map(b => `<i style="left:${L + b * pps}px"></i>`).join("") : "";
+  const sfx = (vl.sfx || []).map((x, k) => `<div class="tl-sfx${k === vl.sfxSel ? " sel" : ""}" data-k="${k}" data-testid="tl-sfx" title="${esc(x.name)}" style="left:${L + x.at * pps}px;width:${Math.max(14, (x.seconds || .5) * pps - 2)}px">${esc(x.name)}</div>`).join("");
+  const files = vl.sfxFiles || [];
+  const pick = files.length ? files.map(f => `<option value="${esc(f.path)}">${esc(f.name)} (${f.seconds} s)</option>`).join("")
+    : `<option value="">No sounds yet: put them in Media\\Sound Effects, then Refresh</option>`;
+  const fxSel = vl.sfx && vl.sfx[vl.sfxSel];
+  const fxProps = !fxSel ? '<div class="muted">Click a sound on the Effects row to change it. Drag it to move it.</div>' :
+    `<div class="vl-scene"><b style="width:100%">${esc(fxSel.name)}</b>
+      <label>At (seconds)<input class="txt" type="number" min="0" max="90" step="0.05" value="${fxSel.at}" data-testid="tl-sfxat" onchange="vlSfxSet('at', this.value)"></label>
+      <label>Volume <input type="range" min="0" max="150" step="5" value="${Math.round(fxSel.volume * 100)}" data-testid="tl-sfxvol" oninput="this.nextElementSibling.textContent = this.value + '%'" onchange="vlSfxSet('volume', this.value)"> <span>${Math.round(fxSel.volume * 100)}%</span></label>
+      <button type="button" onclick="vlSfxPlay()">Play it</button><button type="button" data-testid="tl-sfxdrop" onclick="vlSfxDrop()">Remove</button></div>`;
   box.innerHTML = `<div class="tl-bar"><b>Timeline</b><label class="inline"><input type="checkbox" ${vl.snap ? "checked" : ""} onchange="vl.snap = this.checked"> Snap to the beat</label>
       <label class="inline">Zoom <input type="range" min="25" max="160" value="${pps}" oninput="vl.pps = Number(this.value); vlTlDraw()"></label>
       <span class="muted">${esc(Math.round(total * 10) / 10)} seconds${vl.wave && vl.wave.bpm ? `, song about ${vl.wave.bpm} beats a minute` : ""}</span>
       <button type="button" onclick="vlTimeline()">Close</button></div>
+    <div class="vl-row" style="align-items:flex-start">
+      <canvas id="tl-live" data-testid="tl-live" width="270" height="480"></canvas>
+      <div style="flex:1;min-width:220px">
+        <div class="vl-row"><button type="button" class="primary" id="tl-playbtn" data-testid="tl-play" onclick="vlLiveToggle()">${live.playing ? "Pause" : "Play"}</button>
+          <button type="button" onclick="vlLiveSeek(0)">Back to the start</button>
+          <span id="tl-time" data-testid="tl-time">${vlClock(vl.playT || 0)}</span></div>
+        <div class="muted" id="tl-livenote" data-testid="tl-livenote">${esc(live.note || LIVE_NOTE)}</div>
+        <div class="vl-sec">Sound effects</div>
+        <div class="vl-row"><select id="tl-sfxpick" data-testid="tl-sfxpick">${pick}</select>
+          <button type="button" data-testid="tl-sfxadd" onclick="vlSfxAdd()">Add at the playhead</button>
+          <button type="button" onclick="vlSfxLoad(true)">Refresh</button></div>
+        <div id="tl-sfxprops">${fxProps}</div>
+      </div></div>
+    ${vl.tl.script ? `<div class="muted">Type each scene's words below${vl.list.some(l => l.id === vl.id && !l.one_word) ? " and who says them (the first name uses picture 1, the second picture 2)" : ""}. Add scene after makes another line. These scenes are for this video.</div>` : ""}
     <div class="tl-scroll"><div class="tl-inner" style="width:${L + span * pps + 40}px">
       <div class="tl-row ruler">${ticks}</div>
       <div class="tl-beats">${beats}</div>
       <div class="tl-row"><div class="tl-label">Pictures</div>${pics}</div>
       <div class="tl-row"><div class="tl-label">Words</div>${words}</div>
       <div class="tl-row"><div class="tl-label">Sound</div>${vl.wave ? `<canvas id="tl-wave" width="${Math.round(wave * pps)}" height="40"></canvas>` : `<span class="muted" style="position:absolute;left:80px;top:14px">Choose music below to see it here.</span>`}</div>
+      <div class="tl-row" data-testid="tl-sfxrow"><div class="tl-label">Effects</div>${sfx}</div>
+      <div class="tl-play" id="tl-play" style="left:${L + (vl.playT || 0) * pps}px"></div>
     </div></div>
     <div id="tl-props"></div>
-    <div class="vl-row"><label>Name of your style<input class="txt" id="tl-name" maxlength="40" value="${esc(vl.tl.name)}" oninput="vl.tl.name = this.value"></label>
-      <button type="button" class="primary" data-testid="tl-save" onclick="vlTlSave()">Save as my style</button></div>`;
+    ${vl.tl.script ? `<div class="vl-row"><button type="button" data-testid="tl-look" onclick="vlEdit()">Look of all lines (colours, speed, effects)</button></div><div id="vl-editor-note" class="muted">To keep a look for every video, change it there and Save as my style.</div>` :
+    `<div class="vl-row"><label>Name of your style<input class="txt" id="tl-name" maxlength="40" value="${esc(vl.tl.name)}" oninput="vl.tl.name = this.value"></label>
+      <button type="button" class="primary" data-testid="tl-save" onclick="vlTlSave()">Save as my style</button></div>`}`;
   const cv = document.getElementById("tl-wave");
   if (cv) {
     const g = cv.getContext("2d"), pk = vl.wave.peaks; g.fillStyle = "#c8a45c";
@@ -2103,25 +2612,29 @@ function vlTlDraw() {
   if (pane) pane.scrollTop = keepY;
   vlTlProps();
   if (pane) pane.scrollTop = keepY;
+  if (!live.playing) vlLiveShow();
 }
 function vlTlProps() {
   const el = document.getElementById("tl-props"), s = vl.tl.scenes[vl.tlSel], layout0 = vl.list.find(l => l.id === vl.id) || {hints: []};
   if (!el) return;
   if (!s) { el.innerHTML = '<div class="muted">Click a clip to change it. Drag its right edge to make it longer or shorter. Drag the clip to move it.</div>'; return; }
   const at = k => `data-k="${k}" onchange="vlTlSet(this)"`;
-  const shown = s.words || (s.line === undefined || s.line === null ? "" : (vl.lines[s.line] || layout0.hints[s.line] || ""));
-  const words = !shown ? "" :
-    vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("colour", s.colour, at("colour"), "Word colour") + vlSelect("at", s.at || "middle", at("at"), "Word position");
+  const shown = s.say || s.words || "";
+  const talk = "say" in s && vl.list.some(l => l.id === vl.id && !l.one_word);
+  const words = !shown ? "" : s.say ? (talk ? `<label>Who says it<input class="txt" maxlength="40" data-testid="tl-who" value="${esc(s.who || "")}" placeholder="Leave empty for a quote" oninput="vl.tl.scenes[vl.tlSel].who = this.value.trim()"></label>` : "") + vlSelect("at", Array.isArray(s.at) ? "custom" : (s.at || "bottom"), at("at"), "Word position") :
+    vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("colour", s.colour, at("colour"), "Word colour") +
+    vlSelect("at", Array.isArray(s.at) ? "custom" : (s.at || "middle"), at("at"), "Word position");
+  const cover = s.pic === "cover";
   el.innerHTML = `<div class="vl-scene"><b style="width:100%">Scene ${vl.tlSel + 1}</b>
-    <label style="width:100%">Words in this scene (type your own; leave empty for none)<textarea rows="2" data-testid="tl-words" oninput="vlTlWords(this)" onchange="setTimeout(vlTlDraw, 300)">${esc(shown)}</textarea></label>
+    <label style="width:100%">Words in this scene (type your own; leave empty for none)<textarea rows="2" data-testid="tl-words" placeholder="${esc(s.hint ? "For example: " + s.hint : "")}" oninput="vlTlWords(this)" onchange="setTimeout(vlTlDraw, 300)">${esc(shown)}</textarea></label>
     <label>Seconds<input class="txt" type="number" min="0.3" max="15" step="0.1" value="${vlSecs(s)}" ${at("seconds")}></label>
     ${vlSelect("pic", s.pic, at("pic"), "Picture")}${vlSelect("focus", s.focus, at("focus"), "Framing")}${vlSelect("move", s.move, at("move"), "Movement")}
     ${vlSelect("enter", s.enter, at("enter"), "Arrives with")}${vlSelect("grade", s.grade, at("grade"), "Colour mood")}
-    ${vlSelect("line", s.line === undefined ? "" : s.line, at("line"), "Words")}${words}
-    ${s.pic === "black" ? "" : `<div id="tl-pos" style="width:100%"><b>Place the picture</b>
-      <div class="muted">Drag the picture to line it up. Zoom in first if it won't move. Movement still happens around this spot.</div>
-      <div class="vl-row"><div id="tl-frame" data-testid="tl-frame" style="width:216px;height:384px;overflow:hidden;position:relative;border:1px solid var(--gold);cursor:grab;touch-action:none;background:#000"><img id="tl-frameimg" alt="Scene picture" style="width:100%;height:100%;display:block;pointer-events:none"></div>
-      <div><label>Zoom<input type="range" min="1" max="3.5" step="0.05" value="${s.zoom || 1}" data-testid="tl-zoom" onchange="vlTlZoom(this.value)"></label>
+    ${words}
+    ${s.pic === "black" ? "" : `<div id="tl-pos" style="width:100%"><b>${cover ? "Place the cover and the words" : "Place the picture and the words"}</b>
+      <div class="muted">${cover ? "Drag the cover to move it; Size makes it bigger or smaller." : "Drag the picture to line it up. Zoom in first if it won't move. Movement still happens around this spot."}${shown ? " Drag the words (in the dashed box) to put them anywhere." : ""}</div>
+      <div class="vl-row"><div id="tl-frame" data-testid="tl-frame" style="width:216px;height:384px;overflow:hidden;position:relative;border:1px solid var(--gold);cursor:grab;touch-action:none;background:#000"><img id="tl-frameimg" alt="Scene picture" style="width:100%;height:100%;display:block;pointer-events:none"><div id="tl-wordbox" data-testid="tl-wordbox" title="Drag the words" hidden style="position:absolute;border:1px dashed var(--gold);cursor:move;box-sizing:border-box"></div></div>
+      <div><label>${cover ? "Size" : "Zoom"}<input type="range" min="${cover ? 0.4 : 1}" max="${cover ? 1.6 : 3.5}" step="0.05" value="${s.zoom || 1}" data-testid="tl-zoom" onchange="vlTlZoom(this.value)"></label>
       <button type="button" onclick="vlTlReset()">Reset position</button></div></div></div>`}
     ${vlFxBoxes(s.fx, `data-tl="1"`)}
     <div class="vl-row"><button type="button" onclick="vlTlAdd()">Add scene after</button><button type="button" onclick="vlTlSplit()">Split in two</button><button type="button" onclick="vlTlCopy()">Duplicate</button><button type="button" onclick="vlTlDrop()">Remove</button></div></div>`;
@@ -2136,19 +2649,42 @@ async function vlTlFrame() {
   if (!s || !img) return;
   if (!vl.pics.length && !vlEl("cover").value) { vlFrameToken++; img.removeAttribute("src"); img.alt = "Add this scene's picture first (under Pictures)."; return; }
   const token = ++vlFrameToken;
+  const layout0 = vl.list.find(l => l.id === vl.id) || {hints: []};
+  const words = s.say || s.words || "";
   const r = await safe(() => api().video_frame({scene: s, pictures: vl.pics.map(p => ({path: p.path, face: p.face})),
-    cover: vlEl("cover").value, backdrop: vlEl("back").value}));
+    cover: vlEl("cover").value, backdrop: vlEl("back").value, words, layout: vl.tl.script ? vl.id : ""}));
   if (token !== vlFrameToken) return;
   if (!r) { img.alt = "Add this scene's picture first (under Pictures)."; return; }
   img.src = r.src; vl.frame = r;
+  const wb = document.getElementById("tl-wordbox");
+  if (wb) {
+    wb.hidden = !r.words;
+    if (r.words) { const [a, b, c, d] = r.words; Object.assign(wb.style, {left: a * 100 + "%", top: b * 100 + "%", width: (c - a) * 100 + "%", height: (d - b) * 100 + "%", transform: ""}); }
+  }
 }
 function vlTlZoom(v) { vl.tl.scenes[vl.tlSel].zoom = Number(v); vlTlFrame(); }
+const vlClamp = v => Math.max(0, Math.min(1, v));
 function vlTlReset() { const s = vl.tl.scenes[vl.tlSel]; delete s.pos; delete s.zoom; vlTlProps(); }
 document.addEventListener("pointerdown", ev => {
   const box = vl.tl && ev.target.closest && ev.target.closest("#tl-frame");
   if (!box || !vl.frame) return;
   ev.preventDefault();
   const s = vl.tl.scenes[vl.tlSel], img = document.getElementById("tl-frameimg");
+  const wb = ev.target.closest("#tl-wordbox");
+  if (wb || vl.frame.cover) {                   // 18 Dec: drag the words, or the cover, to where they go
+    const x0 = ev.clientX, y0 = ev.clientY, w = box.clientWidth, h = box.clientHeight, f = vl.frame;
+    const what = wb || img;
+    const move = e => { what.style.transform = `translate(${e.clientX - x0}px, ${e.clientY - y0}px)`; };
+    const up = e => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      const ux = (e.clientX - x0) / w, uy = (e.clientY - y0) / h;
+      if (wb) { const [a, b, c, d] = f.words; s.at = [vlClamp((a + c) / 2 + ux), vlClamp((b + d) / 2 + uy)]; vlTlProps(); return; }
+      s.pos = [vlClamp(f.at[0] + ux), vlClamp(f.at[1] + uy)];
+      img.style.transform = ""; vlTlFrame();
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    return;
+  }
   if (vl.frame.win[0] > .97 && vl.frame.win[1] > .97) {
     s.zoom = 1.6; toast("Zoomed in a little so there is room to move the picture. Now drag."); vlTlProps(); return;
   }
@@ -2165,23 +2701,29 @@ document.addEventListener("pointerdown", ev => {
 function vlTlSet(el) {
   const s = vl.tl.scenes[vl.tlSel], k = el.dataset.k;
   if (k === "seconds") s.seconds = Math.max(.3, Math.min(15, Number(el.value) || 1.5));
-  else if (k === "line") { delete s.words; if (el.value === "") delete s.line; else s.line = Number(el.value); }
-  else if (k === "pic") s.pic = isNaN(el.value) ? el.value : Number(el.value);
+  else if (k === "pic") { s.pic = isNaN(el.value) ? el.value : Number(el.value); delete s.pos; delete s.zoom; }
+  else if (k === "at") { if (el.value !== "custom") s.at = el.value; else if (!Array.isArray(s.at)) s.at = [.5, .5]; }
   else s[k] = el.value;
   vlTlDraw();
 }
 function vlTlWords(el) {
   const s = vl.tl.scenes[vl.tlSel], v = el.value.trim();
-  if (!v) { delete s.words; delete s.line; } else { s.words = v; if (!s.text) s.text = "fade"; }
+  if ("say" in s) { if (v) s.say = v; else { delete s.say; delete s.who; } }     // a quote's own words
+  else if (!v) delete s.words; else { s.words = v; if (!s.text) s.text = "fade"; }
   const c = document.querySelector(`#vl-tl .tl-clip.words[data-i="${vl.tlSel}"]`);   // no redraw while typing
   if (c) c.firstChild.textContent = v;
 }
-function vlTlAdd() { vl.tl.scenes.splice(vl.tlSel + 1, 0, {seconds: 1.5, pic: 0, focus: "full", move: "push", enter: "cut", grade: "colour", fx: []}); vl.tlSel++; vlTlDraw(); }
+function vlTlAdd() {
+  const cur = vl.tl.scenes[vl.tlSel];
+  const s = vl.tl.script && cur && "say" in cur ? {...JSON.parse(JSON.stringify(cur)), say: "Your words"}    // another line, same look
+    : {seconds: 1.5, pic: 0, focus: "full", move: "push", enter: "cut", grade: "colour", fx: []};
+  vl.tl.scenes.splice(vl.tlSel + 1, 0, s); vl.tlSel++; vlTlDraw();
+}
 function vlTlCopy() { vl.tl.scenes.splice(vl.tlSel + 1, 0, JSON.parse(JSON.stringify(vl.tl.scenes[vl.tlSel]))); vl.tlSel++; vlTlDraw(); }
 function vlTlSplit() {
   const s = vl.tl.scenes[vl.tlSel]; if (vlSecs(s) < .8) { toast("Too short to split."); return; }
   const half = Math.round(vlSecs(s) / 2 * 100) / 100, b = JSON.parse(JSON.stringify(s));
-  s.seconds = half; b.seconds = half; delete b.line; delete b.words; delete b.text; b.enter = "cut"; vl.tl.scenes.splice(vl.tlSel + 1, 0, b); vlTlDraw();
+  s.seconds = half; b.seconds = half; delete b.line; delete b.words; delete b.text; delete b.say; delete b.who; b.enter = "cut"; vl.tl.scenes.splice(vl.tlSel + 1, 0, b); vlTlDraw();
 }
 function vlTlDrop() {
   if (vl.tl.scenes.length < 2) { toast("A style needs at least one scene."); return; }

@@ -1,0 +1,96 @@
+{
+ "id": "crimson-sweep",
+ "name": "Crimson Sweep",
+ "mood": "Dramatic",
+ "order": 21,
+ "about": "Showcases the new movements and scene changes: wipes, a torn edge, smoke, a circle opening and a whip pan.",
+ "lines": [
+  "Some doors",
+  "only open",
+  "from the dark side",
+  "Out now"
+ ],
+ "scenes": [
+  {
+   "seconds": 2.2,
+   "pic": 0,
+   "focus": "face",
+   "move": "creep",
+   "enter": "black",
+   "line": 0,
+   "text": "fade",
+   "fx": [
+    "embers"
+   ]
+  },
+  {
+   "seconds": 2.0,
+   "pic": 1,
+   "focus": "face",
+   "move": "push_pan",
+   "enter": "tear",
+   "line": 1,
+   "text": "slam",
+   "fx": [
+    "dust"
+   ]
+  },
+  {
+   "seconds": 2.0,
+   "pic": 0,
+   "focus": "full",
+   "move": "sway",
+   "enter": "smoke",
+   "fx": [
+    "rain"
+   ],
+   "grade": "cold"
+  },
+  {
+   "seconds": 2.0,
+   "pic": 1,
+   "focus": "speak",
+   "move": "handheld",
+   "enter": "iris",
+   "line": 2,
+   "text": "words",
+   "fx": [
+    "embers"
+   ],
+   "grade": "blood"
+  },
+  {
+   "seconds": 1.8,
+   "pic": 0,
+   "focus": "face",
+   "move": "spiral",
+   "enter": "whip",
+   "fx": [
+    "flicker"
+   ]
+  },
+  {
+   "seconds": 2.0,
+   "pic": 1,
+   "focus": "bottom",
+   "move": "drift_up",
+   "enter": "wipe_right",
+   "fx": [
+    "ash"
+   ]
+  },
+  {
+   "seconds": 3.0,
+   "pic": "cover",
+   "focus": "full",
+   "move": "breathe",
+   "enter": "zoom_through",
+   "line": 3,
+   "text": "fade",
+   "at": "bottom",
+   "fx": [
+    "embers"
+   ]
+  }
+ ]
+}

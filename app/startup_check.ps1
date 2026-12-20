@@ -1,4 +1,4 @@
-# Start-up check for the Social Content App (Windows PowerShell 5.1 or newer).
+# Start-up check for Page II Public (Windows PowerShell 5.1 or newer).
 # Run by "Start App.bat" on the first start, and again after the app fails to open.
 # Checks: Python 3.10+, pip, the app's packages (requirements.txt) and Ollama.
 # Nothing is downloaded or installed unless the user says Yes.
@@ -10,7 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Marker = Join-Path $Root "user\setup-ok.txt"
 $Requirements = Join-Path $Root "requirements.txt"
 $MinPython = [version]"3.10"
-$Title = "Social Content App: start-up check"
+$Title = "Page II Public: start-up check"
 # pip name -> the name Python imports
 $Packages = [ordered]@{ "pywebview" = "webview"; "requests" = "requests"; "pillow" = "PIL"; "imageio-ffmpeg" = "imageio_ffmpeg" }
 
@@ -87,7 +87,7 @@ function Test-Ollama {
 
 # ---------- what is missing ----------
 New-Item -ItemType Directory -Force (Split-Path $Marker) | Out-Null
-Write-Host "Checking what the Social Content App needs..."
+Write-Host "Checking what Page II Public needs..."
 $python = Find-Python
 $pipOk = $false
 $missingPackages = @($Packages.Keys)

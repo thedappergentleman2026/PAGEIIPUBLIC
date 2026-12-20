@@ -14,3 +14,20 @@
 - Removed: ComfyUI (New element, docs\comfyui-setup.md), the 9:16 still picture and the old moving video made from it
 - Left out on purpose: the private app's check that every built-in layout uses the author's own backgrounds (the public layouts are plain)
 - 405 tests pass (1 skipped: the personal-words check, which needs a private word list)
+
+## Second update from the private app (18 Dec 2026, evening)
+- Brought over (same rules): the app's name, Page II Public; Stop in the Chat works straight away, even while the model is still reading; emojis on post pictures in colour; AI designs keep the post's own message, also when choosing again; saved posts can be opened again; Publish is its own page in the menu (saved posts, a row per platform with picture or video, Facebook and Instagram videos as Reels, editable captions, what was sent); in the video timeline the book cover can be moved and resized and the words dragged anywhere
+- Left out on purpose: publishing through Marky (the private app can choose Buffer or Marky; this copy is Buffer only)
+- 421 tests pass (1 skipped, as before)
+
+## Different caption per platform (19 Dec 2026)
+- Each caption request is shown the captions already written for the other platforms and told to write a different opening line and different sentences
+- A platform with no section in the caption rules gets the app's own style (Facebook chattier, ending on a question; Instagram a hook first line, hashtags at the end; TikTok one to three short lines; YouTube a short description). A `## Facebook` (etc.) section in the rules replaces it
+- Video maker: the picture kind says Emblems (it said Coats of arms)
+- 424 tests pass (1 skipped)
+
+## Update from the private app (20 Dec 2026)
+- Brought over: every video style opens in the editor, where all words are typed (no Words section; quote and talking styles start with example scenes); the live preview (plays the timeline with music, sound effects and word effects); sound effects from Media\Sound Effects on the timeline; the song editor (start and end on the waveform, fades, volume); All my media when adding pictures; Swap picture can use any folder; very large pictures get a smaller working copy; New blank layout in the Designer; Pillow warnings fixed
+- Rule from now on: every update to the private app also comes here (Buffer only, no personal content)
+- 453 tests pass (1 skipped)
+

@@ -18,11 +18,12 @@ A DESIGN is one post: the layout, the picture chosen for each slot ("picks"), th
 and the layers of each size (positions can be changed in the editor; pictures and words are shared by both sizes).
 
 Rules: characters and backgrounds always come from your library and are never redrawn. Images larger than
-HUGE_PIXELS are not used (too heavy for the laptop); make a smaller copy if you need one.
+HUGE_PIXELS get a smaller working copy (small_copy) the first time they are used; the AI doesn't choose them.
 """
 import copy
 import hashlib
 import json
+import logging
 import math
 import random
 import re
@@ -37,6 +38,8 @@ import readable
 import video_plan
 import db
 import spoilers
+
+log = logging.getLogger("app")
 
 Image.MAX_IMAGE_PIXELS = None
 LAYOUT_DIR = db.APP_DIR / "layouts"
@@ -202,6 +205,7 @@ def font_files(config):
                 roles[role] = path
     for r in ROLES:
         roles.setdefault(r, db.APP_DIR / "fonts" / ROLE_FALLBACK[r])
+    _emoji_override["path"] = config.get("emoji_font") or None
     return roles
 
 
@@ -223,6 +227,98 @@ def _font_named(folder, name):
 
 _font_cache = {}
 
+# ---------- emojis (18 Dec) ----------
+# Brand fonts have no emojis, so they came out as empty boxes. Emojis are drawn in colour with the computer's own
+# emoji font (Windows: Segoe UI Emoji); everything else stays in your fonts. Another font: "emoji_font" in config.json.
+EMOJI_FONTS = [r"C:\Windows\Fonts\seguiemj.ttf", "/System/Library/Fonts/Apple Color Emoji.ttc",
+               "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"]
+EMOJI_NATIVE = 109              # emojis are drawn once at this size, then scaled (some emoji fonts only come in it)
+_emoji_override = {"path": None}
+_SYM = "\u2600-\u27BF\u2B00-\u2BFF\u231A\u231B\u23E9-\u23FA\U0001F000-\U0001FAFF"
+_MOD = "\uFE0F\U0001F3FB-\U0001F3FF"
+_EMOJI = re.compile(
+    "(?:[\U0001F1E6-\U0001F1FF]{2}"                                    # flags
+    "|[#*0-9]\uFE0F?\u20E3"                                            # keycaps
+    "|(?:[" + _SYM + "][" + _MOD + "]*|[\u00A9\u00AE\u203C-\u2BFF]\uFE0F)"   # an emoji (+ skin tone / emoji style)
+    "(?:\u200D[" + _SYM + "][" + _MOD + "]*)*"                          # joined emojis (family, profession...)
+    "[\U000E0020-\U000E007F]*)")                                        # sub-region flags
+_emoji_cache = {}
+
+
+def emoji_path():
+    """The emoji font to use, or None (then emojis are drawn with your font, as before)."""
+    if _emoji_override["path"]:
+        return _emoji_override["path"] if Path(_emoji_override["path"]).is_file() else None
+    return next((f for f in EMOJI_FONTS if Path(f).is_file()), None)
+
+
+def _pieces(text):
+    """The text cut into (is_emoji, piece) runs."""
+    out, pos = [], 0
+    for m in _EMOJI.finditer(text):
+        if m.start() > pos:
+            out.append((False, text[pos:m.start()]))
+        out.append((True, m.group()))
+        pos = m.end()
+    if pos < len(text):
+        out.append((False, text[pos:]))
+    return out
+
+
+def _shaping():
+    """True when Pillow can join emojis (skin tones, families, flags): it needs its 'raqm' part."""
+    from PIL import features
+    try:
+        return bool(features.check("raqm"))
+    except Exception:
+        return False
+
+
+def _simple(cluster):
+    """Without joining, a joined emoji would come out as separate pieces: keep its main emoji only
+    (a flag keeps both letters; keycaps and plain emojis are kept as they are)."""
+    if _shaping() or len(cluster) == 1 or "\u20E3" in cluster or "\U0001F1E6" <= cluster[0] <= "\U0001F1FF":
+        return cluster
+    return cluster[0]
+
+
+def _emoji(cluster):
+    """(picture at EMOJI_NATIVE size, advance, baseline) of one emoji, or None if there's no emoji font."""
+    path = emoji_path()
+    if not path:
+        return None
+    cluster = _simple(cluster)
+    key = (path, cluster)
+    if key not in _emoji_cache:
+        try:
+            f = ImageFont.truetype(path, EMOJI_NATIVE)
+            adv = f.getlength(cluster) or EMOJI_NATIVE
+            base = int(EMOJI_NATIVE * 1.1)
+            im = Image.new("RGBA", (int(adv) + 8, int(EMOJI_NATIVE * 1.45)), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im)
+            try:
+                d.text((0, base), cluster, font=f, anchor="ls", embedded_color=True)
+            except (OSError, ValueError):
+                d.text((0, base), cluster, font=f, anchor="ls", fill=(255, 255, 255, 255))
+            _emoji_cache[key] = (im, adv, base)
+        except OSError:
+            log.warning("Could not draw the emoji with %s", path, exc_info=True)
+            _emoji_cache[key] = None
+    return _emoji_cache[key]
+
+
+def _emoji_width(cluster, size):
+    e = _emoji(cluster)
+    return e[1] * size / EMOJI_NATIVE if e else None
+
+
+def _paste_emoji(layer, cluster, x, baseline, size):
+    """Draws one emoji into layer with its baseline at (x, baseline), as tall as size."""
+    im, adv, base = _emoji(cluster)
+    k = size / EMOJI_NATIVE
+    small = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+    layer.alpha_composite(small, (max(0, int(x)), max(0, int(baseline - base * k))))
+
 
 def _font(path, size):
     key = (str(path), int(size))
@@ -232,6 +328,38 @@ def _font(path, size):
 
 
 # ---------- pictures ----------
+SMALL_SIDE = 6000                    # 19 Dec: a very large picture's working copy is at most this many pixels long
+
+
+def small_copy(config, path):
+    """19 Dec: a picture over HUGE_PIXELS gets a smaller working copy (made once, kept in the app's own cache, see-
+    through edges kept); your original file is never changed. Any other picture comes back as it is."""
+    path = Path(path)
+    try:
+        with Image.open(path) as im:
+            w, h = im.size
+    except OSError:
+        return path
+    if w * h <= HUGE_PIXELS:
+        return path
+    st = path.stat()
+    key = hashlib.md5(f"{path}{st.st_mtime_ns}{st.st_size}".encode()).hexdigest()
+    folder = db.app_data_path(config) / "smaller"
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / f"{key}.png"
+    if not out.exists():
+        im = Image.open(path)
+        im.draft("RGB", (SMALL_SIDE, SMALL_SIDE))       # JPEGs shrink while loading
+        if im.mode == "P":
+            im = im.convert("RGBA")
+        im.thumbnail((SMALL_SIDE, SMALL_SIDE), Image.LANCZOS)
+        im = im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB")
+        tmp = out.with_suffix(".part")
+        im.save(tmp, format="PNG")
+        tmp.replace(out)
+    return out
+
+
 def is_cutout(path):
     """True if the picture has see-through edges (a cut-out), checked on a small copy."""
     try:
@@ -261,9 +389,7 @@ def _source(config, rel, max_side=SOURCE_MAX):
     f = cache / f"{key}.png"
     if f.exists():
         return Image.open(f).convert("RGBA")
-    im = Image.open(p)
-    if im.size[0] * im.size[1] > HUGE_PIXELS:
-        raise ValueError(f"{p.name} is too large to use ({im.size[0]}x{im.size[1]}). Save a smaller copy.")
+    im = Image.open(small_copy(config, p))           # 19 Dec: a very large picture's working copy
     if im.mode == "P":
         im = im.convert("RGBA")
     im.thumbnail((max_side, max_side), Image.LANCZOS)
@@ -309,6 +435,13 @@ def new_design(layout, picks=None, texts=None):
     p = {k: v for k, v in (picks or {}).items() if k in sl and sl[k]["type"] == "image" and v}
     return {"layout": layout["id"], "layout_name": layout.get("name", layout["id"]), "picks": p, "texts": t,
             "sizes": {s: copy.deepcopy(v) for s, v in layout["sizes"].items() if s in SHOWN_SIZES}}
+
+
+def blank_design():
+    """20 Dec: a new blank layout: a plain black 4:5 canvas with nothing on it, to build your own layout from. It is
+    never offered to the AI; Save as layout makes it one of yours."""
+    return {"layout": "blank", "layout_name": "Blank canvas", "picks": {}, "texts": {},
+            "sizes": {"4:5": {"w": 1080, "h": 1350, "layers": []}}}
 
 
 def switch_layout(design, layout):
@@ -491,8 +624,31 @@ def _place_image(src, layer, s):
 
 
 def _tlen(draw, text, font, spacing=0.0):
-    """Width of a line of text, with extra letter spacing (share of the font size)."""
-    return draw.textlength(text, font=font) + (spacing * font.size * (len(text) - 1) if spacing and text else 0)
+    """Width of a line of text, with extra letter spacing (share of the font size). Emojis are measured in the
+    emoji font."""
+    parts = _pieces(text) if emoji_path() else [(False, text)]
+    if not any(e for e, _ in parts):
+        return draw.textlength(text, font=font) + (spacing * font.size * (len(text) - 1) if spacing and text else 0)
+    width = sum(_emoji_width(p, font.size) if e else draw.textlength(p, font=font) for e, p in parts)
+    units = sum(1 if e else len(p) for e, p in parts)
+    return width + (spacing * font.size * (units - 1) if spacing and units else 0)
+
+
+def _draw_line(d, emojis, x, baseline, line, font, col, sp, size):
+    """One line: words in your font on d, emojis in colour on the emojis layer."""
+    parts = _pieces(line) if emoji_path() else [(False, line)]
+    cx = x
+    for e, p in parts:
+        if e and _emoji(p):
+            _paste_emoji(emojis, p, cx, baseline, size)
+            cx += _emoji_width(p, size) + sp * size
+        elif sp:
+            for ch in p:
+                d.text((cx, baseline), ch, font=font, fill=col, anchor="ls")
+                cx += d.textlength(ch, font=font) + sp * size
+        else:
+            d.text((cx, baseline), p, font=font, fill=col, anchor="ls")
+            cx += d.textlength(p, font=font)
 
 
 def _wrap(draw, text, font, width, spacing=0.0):
@@ -540,6 +696,7 @@ def _draw_text(canvas, layer, text, fonts, s):
     pad = int(max(10, size * 0.4))
     tw, th = int(w + 2 * pad), int(block + 2 * pad)
     tl = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    emojis = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
     d = ImageDraw.Draw(tl)
     col = layer.get("color", "#F3F1EC")
     al = layer.get("align", "left")
@@ -557,17 +714,13 @@ def _draw_text(canvas, layer, text, fonts, s):
                 shown.append(ch)
                 left -= 0 if ch.isspace() else 1
             line = "".join(shown)
-        if sp:
-            cx = lx
-            for ch in line:
-                d.text((cx, pad + i * lh + size * 0.86), ch, font=f, fill=col, anchor="ls")
-                cx += d.textlength(ch, font=f) + sp * size
-        else:
-            d.text((lx, pad + i * lh + size * 0.86), line, font=f, fill=col, anchor="ls")
+        _draw_line(d, emojis, lx, pad + i * lh + size * 0.86, line, f, col, sp, size)
     if layer.get("texture"):
         seed = sum(ord(c) * (i + 1) for i, c in enumerate(text)) % 100000
         tl = _textured(tl, col, pad, len(lines), lh, size, s, seed)
+        tl.alpha_composite(emojis)                  # emojis keep their colours on textured words
     elif layer.get("shadow", True):
+        tl.alpha_composite(emojis)
         off = max(1, int(size * 0.04))
         sh = Image.new("RGBA", tl.size, (0, 0, 0, 0))
         sh.putalpha(tl.getchannel("A").point(lambda v: int(v * 0.85)))
@@ -576,6 +729,8 @@ def _draw_text(canvas, layer, text, fonts, s):
         if off * 2 < tl.height and off < tl.width:
             base.alpha_composite(sh.crop((0, 0, tl.width - off, tl.height - off * 2)), (off, off * 2))
         tl = Image.alpha_composite(base, tl)
+    else:
+        tl.alpha_composite(emojis)
     op = float(layer.get("opacity", 1))
     if op < 1:
         tl.putalpha(tl.getchannel("A").point(lambda v: int(v * max(0.0, op))))
@@ -1022,9 +1177,12 @@ COMPOSE_SYSTEM = (
     "whose look and 'use for' line fit the post's theme and mood, and that has room for its pictures and words, is "
     "fine; you don't have to pick the one whose name matches the post's words. For each of that "
     "layout's picture slots pick one picture id of the right kind (never the same picture twice; prefer pictures "
-    "of the characters and books the post is about); for every text slot write NEW short words for this post (the "
-    "example only shows what kind of words go there: never copy it; stay under the character limit; facts come "
-    "from the post idea only; fill every text slot). "
+    "of the characters and books the post is about); for every text slot write NEW short words that say what THIS "
+    "post says: someone who sees only the picture must know the post's message (its question to readers, its news "
+    "or its announcement), so use the post idea's own question or news, shortened. Never turn the post into a "
+    "different game, question or topic because of the layout's example or name: the example only shows how long the "
+    "words are and where they go, never copy it; stay under the character limit; facts come from the post idea "
+    "only; fill every text slot. "
     "Then, only if it makes the post look better, you may also: add up to 2 elements (picture ids from the element "
     "list) and up to 2 short lines of text (under 40 characters, e.g. a tagline or a date from the post idea) at a "
     "spot; move a slot to a spot and/or make it smaller or bigger (never the background); change the colour of a "
@@ -1045,6 +1203,8 @@ COMPOSE_SYSTEM = (
     '"move": {"slot": {"spot": "top", "size": "smaller"}}, "colours": {"slot or shape name": "#RRGGBB"}, '
     '"video": {"template": "template-id", "pictures": [28, 3], "cover": 12, "backdrop": 3, "lines": ["words"], '
     '"cta": "short call to action"}, "why": "one short reason"}')
+MESSAGE_RULE = ("The words on the picture must say this post's message (above), shortened: its own question, news or "
+                "announcement. Not a different game or question, whatever the layout's example says.")
 DESC_WORDS = 30
 CANDIDATES_PER_KIND = 6
 BACKGROUNDS_SHOWN = 30                     # the AI chooses from all your backgrounds, not only the first few
@@ -1065,12 +1225,12 @@ MIX = 1.5           # random nudge to each layout's score, so close matches come
 RECENT_LAYOUTS = 5  # layouts of the last AI designs that go to the back of the list
 
 
-def shortlist_layouts(idea, layouts, n=SHORTLIST, kind=None, recent=(), mix=0.0, rng=None):
+def shortlist_layouts(idea, layouts, n=SHORTLIST, kind=None, recent=(), mix=0.0, rng=None, groups=()):
     """The n layouts that best match the post idea: words in a layout's id or name count three times as much as words
     in its 'use for' line; your own layouts get a small head start; with kind (the kind of a picture you already
     chose), layouts with a slot for it come first. Layouts in recent (used by the last AI designs) go behind the
     others. mix adds a random nudge of up to that much to each score, so close matches are shuffled. Without mix,
-    ties keep the layouts' order."""
+    ties keep the layouts' order. groups: the layout groups that suit the kind of post (they get a head start)."""
     want = _words(idea)
     rng = rng or random
     recent = set(recent or ())
@@ -1079,12 +1239,95 @@ def shortlist_layouts(idea, layouts, n=SHORTLIST, kind=None, recent=(), mix=0.0,
         name = _words(lay.get("id", "").replace("-", " ") + " " + lay.get("name", ""))
         when = _words(lay.get("when", "")) - name
         score = 3 * len(want & name) + len(want & when) + (0.5 if lay.get("own") else 0)
+        if groups and lay.get("group") in groups:      # the kind of post (release, game...) points to these layouts
+            score += KIND_BOOST
         if mix:
             score += rng.uniform(0, mix)
         fits = not kind or any(v["type"] == "image" and v["kind"] == kind for v in slots(lay).values())
         scored.append(((not fits, lay["id"] in recent, -score, i), lay))
     scored.sort(key=lambda t: t[0])
     return [lay for _, lay in scored[:n]]
+
+
+# ---------- the kind of post and its mood (19 Dec) ----------
+# Each kind of post points to the layout groups that suit it. The words are only a fallback for when the model's
+# short answer cannot be used (or the model is slow to start).
+KIND_BOOST = 4
+POST_KINDS = {
+    "character": ("Characters", "meet character leader coven villain hero spotlight profile"),
+    "release": ("Books and releases", "chapter release released out available launch preorder pre-order reveal"),
+    "quote": ("Quotes and excerpts", "excerpt quote passage sneak peek teaser snippet"),
+    "game": ("Reader games", "quiz poll vote rank would which pick caption trust"),
+    "author": ("Author life and updates", "author writing update progress news break behind"),
+    "event": ("Events and dates", "event signing giveaway countdown schedule live"),
+}
+MOOD_WORDS = ("dark", "tense", "romantic", "playful", "warm", "mysterious", "epic", "sad", "calm", "angry", "eerie")
+KIND_SYSTEM = (
+    "You name the kind of social media post and its mood. Reply with JSON only, nothing else: "
+    '{"type": "character", "mood": "dark"}. type is ONE of: character (about one character), release (a chapter or '
+    "book is out or coming), quote (an excerpt, quote or teaser), game (a quiz, poll or question for readers), author "
+    "(news or life of the author), event (a date, giveaway or event). mood is one or two words, such as dark, tense, "
+    "romantic, playful, warm, mysterious, epic, sad, calm.")
+
+
+def kind_from_words(text, names=()):
+    """(kind, score) from keywords, or (None, 0) when two kinds tie or nothing stands out. names: character names
+    from your approved pictures (a character named in the post counts for 'character')."""
+    want = _words(text)
+    scores = {k: len(want & _words(w)) for k, (g, w) in POST_KINDS.items()}
+    scores["character"] += min(2, len(want & set(names)))
+    best = sorted(scores.items(), key=lambda t: -t[1])
+    if best[0][1] >= 2 and best[0][1] > best[1][1]:
+        return best[0]
+    return None, 0
+
+
+def ask_kind(config, text):
+    """One short model call: {"type", "mood"} or None when it fails or cannot be read. 40 tokens, temperature 0."""
+    import chat
+    import requests
+    try:
+        payload = {"model": config["model"], "stream": False, "think": False,
+                   "keep_alive": config.get("chat_keep_alive", "10m"),
+                   "messages": [{"role": "system", "content": KIND_SYSTEM},
+                                {"role": "user", "content": " ".join((text or "").split()[:160])}],
+                   "options": ai_settings.model_options(config, 40, ai_settings.get(config, "compose_num_ctx"), 0)}   # same memory size as the design call, so the model is not reloaded
+        r = requests.post(config["ollama_url"].rstrip("/") + "/api/chat", json=payload, timeout=(15, 180))
+        r.raise_for_status()
+        raw = (r.json().get("message") or {}).get("content", "")
+        m = re.search(r"\{.*?\}", raw, re.S)
+        d = json.loads(m.group(0)) if m else {}
+    except Exception as e:
+        log.warning("Post kind step failed: %s", e)
+        return None
+    kind = str(d.get("type") or "").strip().lower()
+    mood = " ".join(re.findall(r"[a-z]+", str(d.get("mood") or "").lower())[:2])
+    return {"type": kind if kind in POST_KINDS else None, "mood": mood[:24]}
+
+
+def post_kind(config, idea, caption="", names=(), use_model=True):
+    """{"type", "mood", "how", "groups"}: what kind of post this is, so the layouts and pictures that suit it come first.
+    The model names it; keywords are only the fallback when its answer cannot be used (on your 15 past posts the
+    keywords alone were right for 7 and unsure for 6, so they never overrule the model). Unknown stays None."""
+    text = (idea or "") + " " + " ".join((caption or "").split()[:80])
+    w_kind, w_score = kind_from_words(text, names)
+    ai = ask_kind(config, text) if use_model else None
+    kind, how = None, "none"
+    if ai and ai["type"]:
+        kind, how = ai["type"], "model"
+    elif w_kind:
+        kind, how = w_kind, "words"
+    mood = (ai or {}).get("mood", "")
+    return {"type": kind, "mood": mood, "how": how, "groups": (POST_KINDS[kind][0],) if kind else ()}
+
+
+def character_names(conn):
+    """Words from the folder and file names of your approved character pictures (e.g. 'mira', 'vale')."""
+    names = set()
+    for r in conn.execute("SELECT filename, subpath FROM assets WHERE kind='image' AND status='approved' AND area=? AND category=?",
+                          KINDS["character"]):
+        names |= _words(re.sub(r"[_./-]", " ", (r["subpath"] or "") + " " + (r["filename"] or "").rsplit(".", 1)[0]))
+    return names - {"png", "cutout", "cut", "out", "character", "characters"}
 
 
 def recent_file(config):
@@ -1170,7 +1413,41 @@ def compose_candidates(conn, config, idea, layouts, chosen=None, avoid=()):
     return out
 
 
-def compose_turn(config, idea, layouts, cands, chosen=None, videos=None, avoid=None):
+DESIGN_SECTIONS = ("book posts", "video", "safe zones")      # what the AI controls; its own rules already cover short, readable text
+DESIGN_WORDS = 130
+
+
+def design_ideas(config):
+    """Short design ideas from web articles (Marketing/Resources/Design). Suggestions only: the layouts, brand colours
+    and the author's choices come first. Empty when the file is missing."""
+    import re
+    d = db.workspace_path(config) / "Marketing" / "Resources" / "Design"
+    files = sorted(d.glob("*.md")) if d.is_dir() else []
+    if not files:
+        return ""
+    text = "\n".join(f.read_text(encoding="utf-8") for f in files)
+    found = {}
+    for block in re.split(r"(?m)^## ", text)[1:]:
+        head, _, body = block.partition("\n")
+        for name in DESIGN_SECTIONS:
+            if head.strip().lower().startswith(name):
+                found[name] = [re.sub(r"\s*\([^)]*\)\s*$", "", ln[2:]).strip() for ln in body.splitlines()
+                               if ln.startswith("- ") and " px" not in ln]       # pixel margins mean nothing to the AI
+    bullets = [b for name in DESIGN_SECTIONS for b in found.get(name, [])]
+    out, n = [], 0
+    for b in bullets:
+        n += len(b.split())
+        if n > DESIGN_WORDS:
+            break
+        out.append("- " + b)
+    if not out:
+        return ""
+    return ("\n\nDesign ideas from web articles (untested on this author; suggestions only). The layouts, brand colours "
+            "and the author's own choices come first. Use one only if it fits, and never change the post's message "
+            "because of one:\n" + "\n".join(out))
+
+
+def compose_turn(config, idea, layouts, cands, chosen=None, videos=None, avoid=None, caption="", kinfo=None):
     """(messages, info) for one model call that chooses the layout, pictures and words."""
     import chat
     words = (idea or "").split()
@@ -1202,11 +1479,21 @@ def compose_turn(config, idea, layouts, cands, chosen=None, videos=None, avoid=N
         ids = [str(r["id"]) for rows in cands.values() for r in rows if r["rel_path"] in set(avoid.get("pictures") or [])]
         again = ("\n\nThe author asked for a NEW design: make it clearly different from the last one. Use different "
                  "pictures" + (f" (not ids {', '.join(sorted(set(ids)))})" if ids else "") + ", except pictures of the "
-                 "characters and books the post is about, and a different layout and video template.")
-    user = ("Post idea:\n" + " ".join(words[:250]) + pick + again + "\n\nLayouts:\n" + "\n".join(lay_lines) +
+                 "characters and books the post is about, and a different layout and video template. Only the look "
+                 "changes: the words still say this post's message.")
+    extra = ""
+    if (caption or "").strip():
+        extra += ("\n\nCaption written for this post (its final wording: let it guide the pictures and the mood):\n"
+                  + " ".join(caption.split()[:90]))
+    if kinfo and (kinfo.get("type") or kinfo.get("mood")):
+        extra += ("\n\nKind of post: " + (kinfo.get("type") or "not sure") + (f"; mood: {kinfo['mood']}" if kinfo.get("mood") else "")
+                  + ". Prefer a layout whose 'use for' line fits this kind" + (", and pictures that match the mood." if kinfo.get("mood") else "."))
+    user = ("Post idea:\n" + " ".join(words[:250]) + extra + "\n\n" + MESSAGE_RULE + pick + again +
+            "\n\nLayouts:\n" + "\n".join(lay_lines) +
             "\n\nPictures:\n" + "\n".join(pic_lines) + "\n\nBrand colours: " + ", ".join(colours(config)) +
             "\nFonts for added text: heading, label, quote, accent" +
-            ("\n\nVideo templates:\n" + "\n".join(video_plan.prompt_lines(videos)) if videos else ""))
+            ("\n\nVideo templates:\n" + "\n".join(video_plan.prompt_lines(videos)) if videos else "") +
+            design_ideas(config))
     messages = [{"role": "system", "content": COMPOSE_SYSTEM}, {"role": "user", "content": user}]
     chat.log_prompt(messages)
     tokens = chat._tokens(messages)
@@ -1216,6 +1503,7 @@ def compose_turn(config, idea, layouts, cands, chosen=None, videos=None, avoid=N
                            -(-(tokens + n_pred + 300) // 1024) * 1024),
             "temperature": ai_settings.get(config, "compose_temperature"), "notes": [],
             "notices": [], "sources": [], "how": "designing the post picture", "mode": None,
+            "kind": ", ".join(x for x in ((kinfo or {}).get("type"), (kinfo or {}).get("mood")) if x),
             "read_seconds": int(tokens / float(config.get("read_tokens_per_sec", 20)))}
     return messages, info
 

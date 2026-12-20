@@ -41,7 +41,8 @@ def test_textured_lettering_is_not_one_flat_colour(tmp_path):
     box = (90, 60, 990, 300)
     a, b = composer.render(cfg, textured).crop(box), composer.render(cfg, flat).crop(box)
     assert ImageChops.difference(a, b).getbbox()
-    assert len(set(a.getdata())) > len(set(b.getdata()))
+    pixels = lambda im: getattr(im, "get_flattened_data", im.getdata)()   # getdata goes in Pillow 14
+    assert len(set(pixels(a))) > len(set(pixels(b)))
 
 
 def test_red_edge_glow_lights_the_cut_outs_edge(tmp_path):

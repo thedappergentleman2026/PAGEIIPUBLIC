@@ -29,6 +29,31 @@ def test_stop_cuts_the_answer(api, fake_ollama):
     assert len(api.chat_poll(r["id"])["text"].split()) < 200
 
 
+def test_stop_works_while_the_model_is_still_reading(api, fake_ollama):
+    """18 Dec: Stop pressed before the first word used to wait for the model; now it hangs up straight away."""
+    fake_ollama.reading = 10                              # the model reads a long prompt for 10 s, sending nothing
+    r = api.chat_start("Who is Mira?", {"notes": True})
+    time.sleep(0.3)
+    started = time.time()
+    api.chat_stop(r["id"])
+    while not api.chat_poll(r["id"])["done"]:
+        assert time.time() - started < 2, "Stop didn't end the answer"
+        time.sleep(0.05)
+    j = api.chat_poll(r["id"])
+    assert j["error"] == "" and j["text"] == ""
+    end = time.time() + 2
+    while not fake_ollama.dropped:                        # the model side saw the app hang up
+        assert time.time() < end
+        time.sleep(0.05)
+    fake_ollama.reading = 0
+    r = api.chat_start("Who is Mira?", {"notes": True})   # the next message works as normal
+    end = time.time() + 5
+    while not api.chat_poll(r["id"])["done"]:
+        assert time.time() < end
+        time.sleep(0.05)
+    assert api.chat_poll(r["id"])["text"]
+
+
 def test_chat_save_writes_to_output(api, workspace):
     run_job(api, lambda: api.chat_start("Who is Mira?", {"notes": True}))
     res = api.chat_save()

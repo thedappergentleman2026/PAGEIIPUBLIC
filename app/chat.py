@@ -1,8 +1,12 @@
 """Plain chat: a normal conversation with the model, like ChatGPT or Claude.
 No notes or extra context are attached yet. Later layers (Knowledge Base notes, Marketing, captions, images, voice)
 plug in through LAYERS below; the earlier layered version is kept in _parked/chat_with_layers.py for reference."""
+import http.client
 import json
 import logging
+import socket
+import threading
+from urllib.parse import urlsplit
 import requests
 import logger, kb_layer, voice_layer, captions_layer, post_memory, tease, workshop, ai_settings
 
@@ -92,38 +96,91 @@ def log_prompt(messages):
         log.error("Could not write last_prompt.txt: %s", e)
 
 
+_lines = {}                  # id(job) -> the open connection to Ollama, so Stop can hang up (see hang_up)
+_lines_lock = threading.Lock()
+
+
+def _open(config, payload, job):
+    """Starts the request to Ollama on a connection Stop can close at any moment, even while the model is still
+    reading the prompt and has sent nothing yet (18 Dec: Stop used to wait for the model's first word)."""
+    u = urlsplit(config["ollama_url"])
+    kind = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+    conn = kind(u.hostname, u.port, timeout=15)
+    with _lines_lock:
+        _lines[id(job)] = conn
+    if job.get("cancel"):
+        raise ConnectionAbortedError("stopped")
+    conn.connect()
+    conn.sock.settimeout(900)
+    conn.request("POST", u.path.rstrip("/") + "/api/chat", body=json.dumps(payload).encode("utf-8"),
+                 headers={"Content-Type": "application/json"})
+    resp = conn.getresponse()
+    if resp.status >= 400:
+        raise RuntimeError(f"Ollama answered {resp.status}: {resp.read()[:300].decode('utf-8', 'replace')}")
+    return conn, resp
+
+
+def hang_up(job):
+    """Stop: closes the connection to Ollama now (Ollama stops working on an answer when the app hangs up)."""
+    with _lines_lock:
+        conn = _lines.pop(id(job), None)
+    if conn is None:
+        return
+    try:
+        if conn.sock is not None:
+            conn.sock.shutdown(socket.SHUT_RDWR)   # wakes the thread waiting for the model
+    except OSError:
+        pass
+    try:
+        conn.close()
+    except OSError:
+        pass
+
+
 def run_chat(job, config, messages):
     """Runs in a background thread; the window polls `job` to show the text as it arrives."""
     info = job["info"]
+    conn = None
     try:
         payload = {"model": config["model"], "messages": messages, "stream": True, "think": info["think"],
                    "keep_alive": config.get("chat_keep_alive", "10m"),
                    "options": ai_settings.model_options(
                        config, info["n_pred"], info["num_ctx"],
                        info["temperature"] if "temperature" in info else ai_settings.get(config, "chat_temperature"))}
-        with requests.post(config["ollama_url"] + "/api/chat", json=payload, stream=True, timeout=(15, 900)) as r:
-            r.raise_for_status()
-            for line in r.iter_lines(chunk_size=1):   # chunk_size=1: show each word as soon as it arrives
-                if job.get("cancel"):
-                    break
-                if not line:
-                    continue
-                d = json.loads(line)
-                msg = d.get("message", {})
-                job["text"] += msg.get("content", "")
-                job["thinking"] += msg.get("thinking", "") or ""
-                if d.get("done"):
-                    pe, pd = d.get("prompt_eval_count", 0), d.get("prompt_eval_duration", 0) / 1e9
-                    ge, gd = d.get("eval_count", 0), d.get("eval_duration", 0) / 1e9
-                    job["cut"] = d.get("done_reason") == "length"
-                    job["stats"] = {"read_tokens": pe, "cached": d.get("prompt_eval_cached_count", 0),
-                                    "read_s": round(pd), "write_tokens": ge,
-                                    "write_tps": round(ge / gd, 1) if gd else 0}
-                    break
+        conn, r = _open(config, payload, job)
+        while True:
+            line = r.readline()                     # each line as soon as it arrives
+            if job.get("cancel") or not line:
+                break
+            line = line.strip()
+            if not line:
+                continue
+            d = json.loads(line)
+            msg = d.get("message", {})
+            job["text"] += msg.get("content", "")
+            job["thinking"] += msg.get("thinking", "") or ""
+            if d.get("done"):
+                pe, pd = d.get("prompt_eval_count", 0), d.get("prompt_eval_duration", 0) / 1e9
+                ge, gd = d.get("eval_count", 0), d.get("eval_duration", 0) / 1e9
+                job["cut"] = d.get("done_reason") == "length"
+                job["stats"] = {"read_tokens": pe, "cached": d.get("prompt_eval_cached_count", 0),
+                                "read_s": round(pd), "write_tokens": ge,
+                                "write_tps": round(ge / gd, 1) if gd else 0}
+                break
     except Exception as e:
-        log.exception("Chat failed")
-        job["error"] = f"{e} (is Ollama running? see logs/errors.txt)"
+        if job.get("cancel"):                       # you pressed Stop: hanging up is not an error
+            pass
+        else:
+            log.exception("Chat failed")
+            job["error"] = f"{e} (is Ollama running? see logs/errors.txt)"
     finally:
+        with _lines_lock:
+            _lines.pop(id(job), None)
+        if conn is not None:
+            try:
+                conn.close()
+            except OSError:
+                pass
         job["done"] = True
 
 

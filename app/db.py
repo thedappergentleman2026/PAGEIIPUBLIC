@@ -14,7 +14,8 @@ ROOT_DIR = APP_DIR.parent                     # the Social folder
 USER_DIR = ROOT_DIR / "user"                  # user/: your files
 FOLDERS = ["Knowledge Base", "Media", "Branding", "Marketing", "Output"]
 SUBFOLDERS = {"Marketing": ["Persona", "ICPs", "Content Pillars", "Wildcard"],
-              "Branding": ["Voice", "Business", "Captions", "Marketing", "Author Photo"]}   # created if missing; you can rename or add more
+              "Branding": ["Voice", "Business", "Captions", "Marketing", "Author Photo"],
+              "Media": ["Sound Effects"]}   # created if missing; you can rename or add more
 
 
 def load_config():

@@ -82,7 +82,7 @@ def pytest_sessionfinish(session, exitstatus):
     failed = c["failed"] or c["errors"]
     changed = _git("status", "--porcelain", "--", "app", "tests")
     lines = [
-        f"Social Content App: test run {datetime.now():%Y-%m-%d %H:%M:%S}",
+        f"Page II Public: test run {datetime.now():%Y-%m-%d %H:%M:%S}",
         f"Result: {'FAILED' if failed else 'PASSED'}  (passed {c['passed']}, failed {c['failed']}, errors {c['errors']}, "
         f"skipped {c['skipped']}) in {time.time() - _run['start']:.0f} s",
         f"Command: pytest {' '.join(session.config.invocation_params.args)}",
@@ -119,6 +119,7 @@ class FakeOllama:
         self.requests = []
         self.reply = lambda body: ["Fake ", "answer."]
         self.delay = 0.0
+        self.reading, self.dropped = 0.0, 0
         self.models = ["fake-model", "other-model:7b"]       # what /api/tags lists
         self.status = 200                                      # e.g. 500 to answer /api/chat with Ollama's error
         self.error = "fake error"
@@ -160,10 +161,17 @@ class FakeOllama:
                     self.end_headers()
                     self.wfile.write(data)
                     return
+                import time
+                if fake.reading:                            # the model reading a long prompt: nothing sent yet
+                    end = time.time() + fake.reading
+                    while time.time() < end and not fake.hung_up(self):
+                        time.sleep(0.05)
+                    if fake.hung_up(self):
+                        fake.dropped += 1
+                        return
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson")
                 self.end_headers()
-                import time
                 try:
                     for chunk in fake.reply(body):
                         if fake.delay:
@@ -183,6 +191,16 @@ class FakeOllama:
     def last_system(self):
         return self.requests[-1]["messages"][0]["content"]
 
+    @staticmethod
+    def hung_up(handler):
+        """True once the app has closed the connection (Stop)."""
+        import select
+        try:
+            r, _, _ = select.select([handler.connection], [], [], 0)
+            return bool(r) and handler.connection.recv(1, __import__("socket").MSG_PEEK) == b""
+        except OSError:
+            return True
+
     def last_user(self):
         return self.requests[-1]["messages"][-1]["content"]
 
@@ -199,6 +217,7 @@ def fake_ollama(_ollama_server):
     _ollama_server.requests.clear()
     _ollama_server.reply = lambda body: ["Fake ", "answer."]
     _ollama_server.delay = 0.0
+    _ollama_server.reading, _ollama_server.dropped = 0.0, 0
     _ollama_server.models = ["fake-model", "other-model:7b"]
     _ollama_server.status = 200
     _ollama_server.error = "fake error"

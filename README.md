@@ -1,4 +1,4 @@
-# Social Content App for authors
+# Page II Public: social content app for authors
 
 A desktop app that helps an author plan and make social media posts from their own material, using a local AI model
 on their own computer (nothing is sent to the internet, except posts you publish through Buffer).
@@ -245,9 +245,16 @@ Under any chat answer, press **Make this a post**. A post draft opens beside the
 - **Captions**: tick the platforms. If the answer was a caption for a platform, it is already in that box. **Write empty captions**
   writes the rest one after another (each is a full model run: a few minutes each on the laptop). Edit any caption freely.
   Captions use your Knowledge Base notes, voice and caption rules for that platform, and never unreleased chapters or drafts.
+  Each platform's caption comes out different: the AI is shown the captions already written for the other platforms
+  and told not to reuse their lines. A platform with no section in your caption rules gets the app's own style
+  (Facebook chattier and ends on a question, Instagram a hook first line and hashtags at the end, TikTok one to
+  three short lines, YouTube a short description). A `## Facebook` (etc.) section in your rules replaces it.
 - **Image** (one per post): **Suggest an image** finds your approved images that match the idea, and the model picks one
   and says why. Remove it, or swap it with **Use this** under **Other matches**. Only images whose description you approved are used.
 - **Save post** writes `user\workspace\Output\Posts\<date time> <title>\post.md` (captions per platform, the image).
+- **Saved posts** (Chat page): lists your saved posts, newest first ('sent' once something went to Buffer). Open fills
+  the post draft again (title, idea, captions, picture, what was sent), so you can change it or design it. Saving an
+  opened post updates that post; it doesn't make a copy.
   The image is referenced, not copied. Saved posts are not read by the AI.
 - **Design the post picture**: the AI picks a layout, your pictures and the words, then the designer opens:
   - the picture you chose under **Image** goes into the design (a layout with a slot for it is preferred)
@@ -273,6 +280,16 @@ Under any chat answer, press **Make this a post**. A post draft opens beside the
   - 16 Dec: the 9:16 still picture is hidden everywhere (it stays in the layout files, and **Save as layout** keeps it).
     Videos for Reels, Shorts and TikTok come from your video templates (see Video tab below)
   - **Save as layout** saves your own layout to `Branding\Layouts` (pictures become empty slots; the AI fills them next time)
+  - **Swap picture** (19 Dec) opens on the layer's own folder, with buttons for every other folder (Background,
+    Character, Book cover, Emblem, Element, Logo, Author photo) and **All**: any picture can go in any layer.
+  - Very large pictures (over 60 million pixels) are no longer greyed out: the first time one is used, the app makes
+    a smaller working copy (up to 6000 pixels long, see-through edges kept) in its own cache and uses that, in the
+    designer and in videos. Your original file is never changed. The AI still doesn't choose them by itself.
+    Your own layouts each start on a background of yours, the AI chooses from all your backgrounds, and
+    **Save as layout** keeps the one you picked.
+  - **New blank layout** (20 Dec, beside the layout list): a plain black canvas with nothing on it. Add a background
+    (**Change background**), text and pictures, then **Save as layout** with a name and when the AI should use it. The
+    Designer then switches to your new layout. The blank canvas itself is never offered to the AI
   - Fonts: the **Use** column of `Branding\Fonts\fonts.md` says which font is heading, accent, label or quote. Colours come
     from `Branding\Colours\colours.md`.
   - The starter layouts are in `app\layouts`: 10 plain layouts (character feature, two characters, book cover,
@@ -298,12 +315,42 @@ Under any chat answer, press **Make this a post**. A post draft opens beside the
     (contrast under 4.5 to 1) switches to the brand colour that stands out most. Text the AI adds or moves stays inside
     the 3:4 part the grid shows (34 px in from the sides of a 4:5 post, 240 px in from the top and bottom of a 9:16 one)
   - The Author update layout uses your photo from `Branding\Author Photo` (approve its description like any other picture)
+  - Emojis in text boxes are drawn in colour with Windows' emoji font (Segoe UI Emoji); the rest of the words stay
+    in your fonts. If Pillow can't join emojis on this computer, a joined emoji (a skin tone, a person with a laptop)
+    shows its main emoji only. Another emoji font: `"emoji_font"` in `user\config.json`. Videos: not yet
   - Only approved pictures are offered to the AI; characters must be cut-outs (see-through background). Images over
     60 megapixels are too heavy to use
 - **Video tab** in the designer (16 Dec): the AI's answer also plans the post's video: one of your video templates,
   the pictures it shows in order, the book cover for the ending, the background behind cut-out art, its lines of words
   and a call to action. **Video** opens the video maker filled in with that plan; check it, add your music under Sound
   and press **Make video**. **Back to the post picture** returns to the design
+- **Placing things in a video** (Edit this style > click a scene): drag the picture to line it up; on the book
+  cover scene, drag the cover to move it and use Size to make it bigger or smaller. A scene's words show on the
+  picture in a dashed box: drag them anywhere (Word position then says 'Where you dragged them'; pick Top, Middle
+  or Bottom to go back)
+- **All words are typed in the editor** (19 Dec, later): picking a style opens it in the editor (the timeline), and
+  there is no Words section or call-to-action box any more. Click a scene and type its words under **Words in this
+  scene** (the style's example shows greyed); type your call to action as the last scene's words. A post's video plan
+  puts its words into the scenes for you (and its call to action on the last scene, or a short extra scene if that
+  one already has words). Every timing (as arranged, or cut to the beat) uses the editor's scenes. **Close** hides
+  the editor and keeps your changes; **Edit this style** shows it again
+- **Quote, talking and narrated styles** start with example scenes: type each scene's words, and for talking styles
+  **Who says it** (the first name uses picture 1, the second picture 2). **Add scene after** makes another line with
+  the same look. Drag the words panel up or down. **Look of all lines** changes and saves the style's colours, speed
+  and effects
+- **Live preview** (19 Dec), beside the timeline: **Play** plays your timeline straight away with the music and sound
+  effects; click the time ruler to jump there. Pictures, camera moves, cuts and words (with their effect: letter by
+  letter, dripping, struck through and so on) are as in the made video; grain, glitch, smoke and rain, and the fancier
+  scene changes (blinds, torn edge, smoke) are simplified or left out
+- **Sound effects** (19 Dec): put your sound files (.mp3, .wav, .m4a, .ogg, .flac) in `Media\Sound Effects` (folders
+  inside it are fine). In the timeline, move the playhead, pick a sound and press **Add at the playhead**; it shows on
+  the Effects row. Drag it to move it; click it to set its time and volume, play it or remove it. They play whole and
+  are mixed into the made video
+- **The song** (19 Dec): after you choose it, its whole waveform shows under the player. Drag the gold lines to set
+  where it starts and ends (drag between them to move both), and set fade in, fade out and song volume (up to 150%).
+  The song stops, fading out, at the end you chose even if the video runs on
+- **All my media** (19 Dec), the first choice above Add a picture: every Media folder in one list, grouped by
+  folder. Pick a folder instead to see just that one
 - **Let the AI choose again** makes a clearly different design: a different layout and video template (last time's
   are left out of its list), and different pictures (last time's go to the back of each list), except the characters
   and books the post is about
@@ -312,7 +359,11 @@ Under any chat answer, press **Make this a post**. A post draft opens beside the
 ## Publishing (Facebook, Instagram, TikTok through Buffer; YouTube by hand)
 - Once: make a free Buffer account (buffer.com), connect your Facebook Page, Instagram and TikTok in Buffer, then make an API key at https://publish.buffer.com/settings/api. In the app: Settings > Buffer, paste the key, Save key. Check connection shows which accounts Buffer has.
 - The key is kept only in `user\config.json` (never in GitHub or the logs). Don't paste it in chats or emails.
-- In a post: tick the platforms and write the captions, design the picture (and make a video if you want one), then open Publish. For each of Facebook, Instagram and TikTok: what to send (the post picture or one of your latest videos from Output\Videos). When: Save as a Buffer draft (you finish it in Buffer), Schedule (your time; Buffer posts it, the laptop can be off) or Post now (press Send twice to confirm).
+- **Publish page** (its own heading in the menu): pick a saved post (newest first; 'sent' once something went out). For
+  each platform with a caption: tick it, choose the post picture or one of your latest videos (Facebook and Instagram
+  videos go as Reels), and change the caption if you like. Then When and Send. What was sent, and Check status, are
+  under the post. In a post draft, Save and go to Publish takes you there; Change it in the post draft takes you back.
+- (From before the Publish page; still what Send does.) In a post: tick the platforms and write the captions, design the picture (and make a video if you want one), then open Publish. For each of Facebook, Instagram and TikTok: what to send (the post picture or one of your latest videos from Output\Videos). When: Save as a Buffer draft (you finish it in Buffer), Schedule (your time; Buffer posts it, the laptop can be off) or Post now (press Send twice to confirm).
 - Pictures go as posts, videos as reels. Each platform shows Buffer's answer (draft, scheduled, posted, or Buffer's error). Check status asks Buffer again. What was sent is kept in the post's folder (published.json).
 - YouTube Shorts: Publish shows the title and the YouTube caption with Copy buttons, and opens YouTube Studio and the video's folder.
 - Buffer's free plan: 3 channels, 1 key, 600 requests a day.

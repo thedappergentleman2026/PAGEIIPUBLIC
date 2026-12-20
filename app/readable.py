@@ -195,7 +195,7 @@ def _contrast(design, size, layers, brand, render):
         if box[2] <= box[0] or box[3] <= box[1]:
             continue
         area = bg.crop(box).convert("RGB")
-        px = list(area.getdata())
+        px = list(getattr(area, "get_flattened_data", area.getdata)())   # 19 Dec: getdata goes in Pillow 14
         back = tuple(sum(p[k] for p in px) / len(px) for k in range(3))
         try:
             now = ratio(_hex(l.get("color", "#F3F1EC")), back)

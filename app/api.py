@@ -145,9 +145,11 @@ class Api:
         f = cache / f"{key}.jpg"
         if not f.exists():
             img = Image.open(path)                       # lazy: reads the header only
-            if skip_huge and img.size[0] * img.size[1] > HUGE_PIXELS:
+            if img.size[0] * img.size[1] > composer.HUGE_PIXELS:
                 img.close()
-                return ""                                 # placeholder icon instead of a heavy decode
+                if skip_huge:
+                    return ""                             # placeholder icon instead of a heavy decode
+                img = Image.open(composer.small_copy(self._config, path))   # 19 Dec: from its working copy
             if img.mode == "P":
                 img = img.convert("RGBA")
             img.thumbnail((size, size))                  # shrink FIRST so no huge copies are made
@@ -218,8 +220,9 @@ class Api:
         return {"path": self._rel(p), "folders": folders, "files": files, "can_edit": p != self._ws}
 
     @logged
-    def thumb(self, rel, size=160):
-        return self._thumb(self._safe(rel), size, skip_huge=True)
+    def thumb(self, rel, size=160, make=False):
+        """make (19 Dec): a very large picture's thumbnail comes from its smaller copy, made now if needed."""
+        return self._thumb(self._safe(rel), size, skip_huge=not make)
 
     @logged
     def make_folder(self, rel_parent, name):
@@ -447,13 +450,14 @@ class Api:
         return posts.PLATFORMS
 
     @logged
-    def post_caption_start(self, idea, platform):
+    def post_caption_start(self, idea, platform, others=None):
+        """others: {platform: caption} already written for this post, so this one comes out different."""
         if not (idea or "").strip():
             raise ValueError("The post idea is empty.")
         self._check_free()
         conn = self._conn()
         try:
-            messages, info = posts.caption_turn(self._config, conn, idea, platform)
+            messages, info = posts.caption_turn(self._config, conn, idea, platform, others)
         finally:
             conn.close()
         return self._start_job(messages, info, check_repeat=True, idea=idea)
@@ -558,6 +562,14 @@ class Api:
         return ai_settings.page(self._config)
 
     # ---------- Posting through Buffer (see buffer_post.py) ----------
+    def _service(self):
+        return "buffer"
+
+    @logged
+    def publish_settings(self):
+        """Whether the Buffer key is saved (the key itself never goes back to the window)."""
+        return {"service": "buffer", "buffer": self.buffer_settings()}
+
     @logged
     def buffer_settings(self):
         """Whether a key is saved (the key itself never goes back to the window)."""
@@ -592,9 +604,11 @@ class Api:
         """Saves the post, then sends it to Buffer in the background. Poll with buffer_poll.
         plan: {when: 'now'|'schedule'|'draft', due_at: UTC ISO time (schedule), items: [{platform, kind, video}]}"""
         post, plan = post or {}, plan or {}
+        service = self._service()
+        name, mod = "Buffer", buffer_post
         when = plan.get("when")
         if when not in ("now", "schedule", "draft"):
-            raise ValueError("Choose when: post now, schedule or save as a Buffer draft.")
+            raise ValueError(f"Choose when: post now, schedule or save as a {name} draft.")
         due_at = ""
         if when == "schedule":
             try:
@@ -604,13 +618,13 @@ class Api:
             if due.tzinfo is None or due.timestamp() < time.time() + 60:
                 raise ValueError("The scheduled time has to be in the future.")
             due_at = due.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-        if not buffer_post.key(self._config):
-            raise ValueError("No Buffer key yet. Add it in Settings > Buffer.")
+        if not mod.key(self._config):
+            raise ValueError(f"No {name} key yet. Add it in Settings > {name}.")
         captions = {p: (t or "").strip() for p, t in (post.get("captions") or {}).items()}
         items = []
         for it in plan.get("items") or []:
             p, kind = it.get("platform"), it.get("kind")
-            if p not in buffer_post.PLATFORMS:
+            if p not in mod.PLATFORMS:
                 continue
             if not captions.get(p):
                 raise ValueError(f"Write the {p} caption first.")
@@ -624,15 +638,16 @@ class Api:
                     raise ValueError(f"The post has no picture yet for {p}: design or pick one first.")
                 items.append({"platform": p, "kind": "picture"})
         if not items:
-            raise ValueError("Tick at least one of Facebook, Instagram or TikTok.")
+            raise ValueError("Tick at least one of " + ", ".join(mod.PLATFORMS) + ".")
         saved = posts.save_post(self._config, post)
         folder = self._ws / Path(saved).parent
         image_rel = (post.get("image") or {}).get("rel_path", "")
         job_id = "b" + str(int(time.time() * 1000))
-        job = {"done": False, "error": "", "stage": "Starting", "results": [], "folder": Path(saved).parent.as_posix()}
+        job = {"done": False, "error": "", "stage": "Starting", "results": [], "folder": Path(saved).parent.as_posix(),
+               "service": service}
         self._buffer_jobs[job_id] = job
-        threading.Thread(target=buffer_post.send, args=(self._config, folder, captions, image_rel, items, when,
-                                                         due_at, job), daemon=True).start()
+        args = (self._config, folder, captions, image_rel, items, when, due_at, job)
+        threading.Thread(target=mod.send, args=args, daemon=True).start()
         return {"id": job_id, "path": saved}
 
     def buffer_poll(self, job_id):
@@ -702,7 +717,7 @@ class Api:
         return composer.preview_design(composer.get_layout(self._config, layout_id), self._picks_for_gallery())
 
     @logged
-    def design_start(self, idea, chosen=None, again=None):
+    def design_start(self, idea, chosen=None, again=None, caption=""):
         """The AI chooses the layout, pictures and words, and plans the video (template, pictures, words).
         chosen: a picture you already picked for the post (it goes into the design). again: the last design
         ({"layout", "pictures", "video"}) when you ask it to choose again: the new one is clearly different.
@@ -711,30 +726,44 @@ class Api:
             raise ValueError("The post idea is empty.")
         self._check_free()
         idea = composer.clean_idea(self._config, idea) or idea
+        caption = " ".join((composer.clean_idea(self._config, caption or "") or "").split()[:90])   # 19 Dec: the caption too
         chosen = chosen if composer.kind_of(chosen) else None
         again = again if isinstance(again, dict) else None
+        conn = self._conn()
+        try:
+            names = composer.character_names(conn)
+        finally:
+            conn.close()
+        kind = composer.post_kind(self._config, idea, caption, names)      # what kind of post and mood (one short model call)
+        match = (idea + " " + caption + " " + (kind["mood"] or "")).strip()   # what pictures and layouts are matched on
         pool = composer.layouts_for_ai(self._config)
         if again and len(pool) > 1:                 # choose again: never the same layout
             pool = [l for l in pool if l["id"] != again.get("layout")] or pool
-        layouts = composer.shortlist_layouts(idea, pool, kind=composer.kind_of(chosen),
-                                             recent=composer.recent_layouts(self._config), mix=composer.MIX)
+        layouts = composer.shortlist_layouts(match, pool, kind=composer.kind_of(chosen),
+                                             recent=composer.recent_layouts(self._config), mix=composer.MIX,
+                                             groups=kind["groups"])
         videos = video_plan.templates(self._config, again.get("video") if again else None)
         avoid = {"pictures": [str(x) for x in again.get("pictures") or []]} if again else None
         conn = self._conn()
         try:
-            cands = composer.compose_candidates(conn, self._config, idea, layouts, chosen,
+            cands = composer.compose_candidates(conn, self._config, match, layouts, chosen,
                                                 avoid=set(avoid["pictures"]) if avoid else ())
         finally:
             conn.close()
         if not any(cands.values()):
             return {"id": None, "error": "No approved pictures to use. Approve image descriptions in Review descriptions first."}
-        messages, info = composer.compose_turn(self._config, idea, layouts, cands, chosen, videos, avoid)
+        messages, info = composer.compose_turn(self._config, idea, layouts, cands, chosen, videos, avoid, caption, kind)
         return self._start_job(messages, info, compose={"layouts": layouts, "cands": cands, "chosen": chosen,
                                                         "videos": videos})
 
     @logged
     def design_new(self, layout_id, picks=None, texts=None):
         return composer.new_design(composer.get_layout(self._config, layout_id), picks or {}, texts or {})
+
+    @logged
+    def design_blank(self):
+        """20 Dec: New blank layout: a plain black canvas to build on."""
+        return composer.blank_design()
 
     @logged
     def design_switch(self, design, layout_id):
@@ -768,8 +797,9 @@ class Api:
         if kind == "element" and gen.is_dir():
             rows += [{"rel_path": self._rel(f), "filename": f.name, "subpath": "Generated", "status": "generated",
                       "width": 0, "height": 0} for f in sorted(gen.glob("*.png"))]
-        for r in rows:
-            r["too_big"] = (r["width"] or 0) * (r["height"] or 0) > composer.HUGE_PIXELS
+        for r in rows:                                   # 19 Dec: usable: a smaller working copy is made the first time
+            r["too_big"] = False
+            r["big"] = (r["width"] or 0) * (r["height"] or 0) > composer.HUGE_PIXELS
         return rows
 
     @logged
@@ -836,13 +866,103 @@ class Api:
     @logged
     def video_frame(self, spec):
         """A picture of one scene, for placing the photo by dragging it."""
-        def full(rel):
-            return str(self._safe(rel)) if rel else ""
+        full = self._picture                            # 19 Dec: huge pictures use their working copy
         clean = {"scene": spec.get("scene") or {}, "cover": full(spec.get("cover")), "backdrop": full(spec.get("backdrop")),
-                 "pictures": [{"path": full(x.get("path")), "face": x.get("face")} for x in spec.get("pictures") or []]}
-        jpg, last = reels.still(self._config, clean)
+                 "pictures": [{"path": full(x.get("path")), "face": x.get("face")} for x in spec.get("pictures") or []],
+                 "words": str(spec.get("words") or "")[:240]}
+        if spec.get("layout"):                  # a quote, talking or narrated style: its panel's look
+            lay = next((d for d in reels.load_layouts(self._config) if d["id"] == spec["layout"]), None)
+            clean["look"] = (lay or {}).get("script") or {}
+        jpg, last, words = reels.still(self._config, clean)
         return {"src": "data:image/jpeg;base64," + base64.b64encode(jpg).decode(), "win": [last[0], last[1]],
-                "at": [last[2], last[3]]}
+                "at": [last[2], last[3]], "cover": (spec.get("scene") or {}).get("pic") == "cover", "words": words}
+
+    # ---------- 19 Dec: the song editor and your sound effects ----------
+    _SFX_FOLDER = ("Media", "Sound Effects")
+
+    def _sfx_paths(self, items):
+        """Sound effects from the window (paths inside the workspace) with their full paths, checked."""
+        out = []
+        for x in items or []:
+            if not isinstance(x, dict) or not x.get("path"):
+                continue
+            out.append({**x, "path": str(self._safe(x["path"]))})
+        return reels.clean_sfx(out)
+
+    def _picture(self, rel):
+        """A picture inside the workspace for a video: its full path, or its smaller working copy if it is huge."""
+        return str(composer.small_copy(self._config, self._safe(rel))) if rel else ""
+
+    @logged
+    def video_live(self, spec):
+        """The pieces for the live preview of the timeline (see reels.live_parts)."""
+        full = self._picture
+        clean = {"layout": spec.get("layout"), "scenes": spec.get("scenes") or [], "cover": full(spec.get("cover")),
+                 "backdrop": full(spec.get("backdrop")), "lines": [str(x) for x in spec.get("lines") or []],
+                 "cta": str(spec.get("cta") or ""),
+                 "pictures": [{"path": full(x.get("path")), "face": x.get("face")} for x in spec.get("pictures") or []]}
+        return reels.live_parts(self._config, clean)
+
+    @logged
+    def video_sfx_list(self):
+        """Your sound effects: every sound file in Media/Sound Effects (and its folders), with its length."""
+        folder = self._ws.joinpath(*self._SFX_FOLDER)
+        folder.mkdir(parents=True, exist_ok=True)
+        files = sorted(f for f in folder.rglob("*") if f.is_file() and f.suffix.lower() in reels.SOUND_EXT)
+        if not files:
+            return []
+        ff = animate.ffmpeg_path()
+        cache = self.__dict__.setdefault("_sfx_seconds", {})
+        out = []
+        for f in files:
+            key = (str(f), f.stat().st_mtime)
+            if key not in cache:
+                cache[key] = round(reels.audio_seconds(ff, f), 2)
+            out.append({"path": self._rel(f), "name": str(f.relative_to(folder)).replace("\\", "/"),
+                        "seconds": cache[key]})
+        return out
+
+    @logged
+    def video_sfx_data(self, rel):
+        """One sound effect, to play in the window."""
+        f = self._safe(rel)
+        if f.suffix.lower() not in reels.SOUND_EXT or not f.is_file() or f.stat().st_size > 15_000_000:
+            raise ValueError("That isn't a sound file the preview can play (or it is over 15 MB).")
+        kind = {".mp3": "mpeg", ".wav": "wav", ".m4a": "mp4", ".ogg": "ogg", ".flac": "flac", ".aac": "aac"}[f.suffix.lower()]
+        return f"data:audio/{kind};base64," + base64.b64encode(f.read_bytes()).decode()
+
+    @logged
+    def video_song_wave(self):
+        """The whole song's shape, to drag its start and end."""
+        f = self._video_files.get("audio", "")
+        if not f:
+            return None
+        ff = animate.ffmpeg_path()
+        seconds = reels.audio_seconds(ff, f)
+        if seconds < .5:
+            return None
+        return {"seconds": round(seconds, 2), "peaks": reels.wave_peaks(ff, f, 0.0, min(seconds, 1200.0), 1600)}
+
+    @logged
+    def video_script_scenes(self, layout_id, lines):
+        """19 Dec: a quote, talking or narrated style's scenes, one for each of your lines (then its ending), to
+        change in the timeline like any other style."""
+        lay = next((d for d in reels.load_layouts(self._config) if d["id"] == layout_id), None)
+        if not lay or not lay.get("script"):
+            raise ValueError("That style isn't a quote, talking or narrated style.")
+        told = reels.script_scenes(lay, [str(x) for x in lines or []])
+        return {"scenes": told + [dict(x) for x in lay.get("scenes") or []]}
+
+    @logged
+    def video_media(self):
+        """19 Dec: every picture in Media, every folder, approved or not (for Add a picture > All my media)."""
+        conn = self._conn()
+        try:
+            return [dict(r) for r in conn.execute(
+                "SELECT rel_path, filename, subpath, category, status FROM assets WHERE kind='image' AND area='Media' "
+                "ORDER BY category, rel_path")]
+        finally:
+            conn.close()
 
     @logged
     def video_thumb(self, rel):
@@ -871,15 +991,15 @@ class Api:
     @logged
     def video_layout_start(self, spec, preview=False):
         """Makes a video from a layout. Poll with chat_poll; Stop with chat_stop."""
-        def full(rel):
-            return str(self._safe(rel)) if rel else ""
+        full = self._picture                            # 19 Dec: huge pictures use their working copy
         clean = {"layout": spec.get("layout"), "lines": [str(x) for x in spec.get("lines") or []],
                  "cta": str(spec.get("cta") or ""), "cover": full(spec.get("cover")),
                  "backdrop": full(spec.get("backdrop")),
                  "pictures": [{"path": full(x.get("path")), "face": x.get("face")} for x in spec.get("pictures") or []],
                  "audio": self._video_files.get("audio", ""), "labels": "",
                  "start": float(spec.get("start") or 0), "length": float(spec.get("song_seconds") or 0),
-                 "beat": int(spec.get("beat") or 0), "scenes": spec.get("scenes") or []}
+                 "beat": int(spec.get("beat") or 0), "scenes": spec.get("scenes") or [],
+                 "song": reels.clean_song(spec.get("song")), "sfx": self._sfx_paths(spec.get("sfx"))}
         self._check_free()
         animate.ffmpeg_path()
         job_id = str(int(time.time() * 1000))
@@ -909,11 +1029,23 @@ class Api:
 
     @logged
     def layout_save(self, design, name, when):
-        return {"path": composer.save_as_layout(self._config, design, name, when)}
+        path = composer.save_as_layout(self._config, design, name, when)
+        made = next((l for l in composer.load_layouts(self._config) if l.get("own") and l.get("file") == Path(path).name), {})
+        return {"path": path, "id": made.get("id", "")}                # 20 Dec: the editor switches to it
 
     @logged
     def post_save(self, post):
         return {"ok": True, "path": posts.save_post(self._config, post or {})}
+
+    @logged
+    def posts_list(self):
+        """Your saved posts, newest first (to open one again)."""
+        return posts.list_posts(self._config)
+
+    @logged
+    def post_open(self, path):
+        """A saved post, to show in the post panel again (publish it, change it, save it)."""
+        return posts.load_post(self._config, path)
 
     # ---------- search ----------
     @logged
@@ -1007,9 +1139,11 @@ class Api:
 
     @logged
     def chat_stop(self, job_id):
+        """Stops the answer now, even while the model is still reading (hangs up on Ollama)."""
         j = self._jobs.get(job_id)
         if j:
             j["cancel"] = True
+            chat.hang_up(j)
         return True
 
     @logged

@@ -11,7 +11,7 @@ WRITING = re.compile(
     r"newsletters?|promos?|teasers?|bios?|ad copy|hashtags?|ctas?|call to action|write|draft|rewrite|reword|polish)\b",
     re.I)
 FOLDERS = {"voice": "Branding/Voice", "business": "Branding/Business", "persona": "Marketing/Persona"}
-WORDS = {"voice": 300, "business": 200, "persona": 230}
+WORDS = {"voice": 380, "business": 200, "persona": 230}
 
 
 def is_writing(message):

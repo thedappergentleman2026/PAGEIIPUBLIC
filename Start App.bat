@@ -1,5 +1,5 @@
 @echo off
-REM Opens the Social Content App.
+REM Opens Page II Public.
 REM The first time (and after the app fails to open) it runs the start-up check first: Python, pip, the app's
 REM packages and Ollama (app\startup_check.ps1). It asks before installing anything. To run the check again,
 REM delete user\setup-ok.txt.

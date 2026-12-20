@@ -4,8 +4,11 @@ A layout (app/video_layouts/*.json, or your own in user/workspace/Branding/Video
   seconds   how long the scene lasts (not used when you give a label file)
   pic       which of your chosen pictures: 0, 1, 2 ... (they repeat if you chose fewer), "cover", or "black"
   focus     the part of the picture: full, face, top, middle, bottom, left, right
-  move      still, push, pull, pan_left, pan_right, rise, sink, tilt
-  enter     cut, flash, redflash, fade, black, glitch, shake, zoom, blink
+  move      still, push, pull, pan_left, pan_right, rise, sink, tilt, creep, breathe, sway, handheld, drift_up,
+            drift_down, push_pan, pull_pan, spiral, dutch, whip_settle
+  enter     cut, flash, redflash, fade, black, glitch, shake, zoom, blink, and the scene changes:
+            wipe_left, wipe_right, wipe_up, slide_left, slide_up, whip, zoom_through, iris, blinds, tear, smoke,
+            flicker_in
   line      which of your lines of words is shown: 0, 1, 2 ...  (leave out for none)
   text      fade, slam, words, letters, drip, rise, type, shiver, strike, glitch
   colour    cream, blood, gold, white
@@ -49,7 +52,9 @@ SOURCE_MAX = 2600
 COLOURS = {"cream": (240, 230, 196), "blood": (176, 20, 28), "gold": (242, 191, 94), "white": (255, 255, 252)}
 FOCUS = {"full": None, "fill": (.5, .5, 1.0), "speak": (.5, .42, 1.06), "face": (.5, .26, 2.1), "top": (.5, .3, 1.5), "middle": (.5, .5, 1.5), "bottom": (.5, .74, 1.6),
          "left": (.3, .5, 1.6), "right": (.7, .5, 1.6)}
-ENTERS = ("cut", "flash", "redflash", "fade", "black", "glitch", "shake", "zoom", "blink")
+CHANGES = {"wipe_left": .55, "wipe_right": .55, "wipe_up": .55, "slide_left": .5, "slide_up": .5, "whip": .38,
+           "zoom_through": .6, "iris": .65, "blinds": .6, "tear": .6, "smoke": .8, "flicker_in": .5}
+ENTERS = ("cut", "flash", "redflash", "fade", "black", "glitch", "shake", "zoom", "blink") + tuple(CHANGES)
 
 
 def load_layouts(config):
@@ -271,8 +276,86 @@ def wave_peaks(ff, path, start=0.0, length=90.0, n=1200):
     return [round(p / top, 3) for p in peaks]
 
 
+# ---------- 19 Dec: the song's fades and volume, and your sound effects ----------
+SOUND_EXT = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac"}
+
+
+def clean_song(d):
+    """Song settings: volume 0 to 1.5 (1 = as it is), fade in and fade out in seconds (fade out 0.4 as before)."""
+    d = d if isinstance(d, dict) else {}
+
+    def num(key, default, low, high):
+        try:
+            return max(low, min(high, float(d.get(key, default))))
+        except (TypeError, ValueError):
+            return default
+    return {"volume": num("volume", 1.0, 0.0, 1.5), "fade_in": num("fade_in", 0.0, 0.0, 10.0),
+            "fade_out": num("fade_out", .4, 0.0, 10.0)}
+
+
+def clean_sfx(items):
+    """Sound effects: [{path, at (seconds into the video), volume 0 to 1.5}], only files that exist."""
+    out = []
+    for x in items or []:
+        try:
+            path, at, vol = str(x.get("path") or ""), float(x.get("at", 0)), float(x.get("volume", 1.0))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if path and Path(path).is_file() and Path(path).suffix.lower() in SOUND_EXT:
+            out.append({"path": path, "at": max(0.0, min(90.0, at)), "volume": max(0.0, min(1.5, vol))})
+    return out
+
+
+def audio_args(song, start, total, settings=None, sfx=None, first_input=1, song_len=0.0):
+    """The ffmpeg inputs, mix and output settings for the sound: the song from `start` with its volume and fades
+    (it ends at song_len seconds when that is shorter than the video), and each sound effect at its moment.
+    [] when there is no sound."""
+    settings = clean_song(settings)
+    sfx = [x for x in (sfx or []) if x["at"] < total - .05]
+    if not song and not sfx:
+        return []
+    args, parts, n = [], [], first_input
+    if song:
+        args += ["-ss", f"{start:.3f}", "-i", str(song)]
+        f = f"[{n}:a]aformat=channel_layouts=stereo,volume={settings['volume']:.3f}"
+        if settings["fade_in"] > 0:
+            f += f",afade=t=in:st=0:d={settings['fade_in']:.2f}"
+        end = min(total, song_len) if song_len and song_len > .5 else total
+        if end < total:
+            f += f",atrim=0:{end:.3f}"
+        if settings["fade_out"] > 0:
+            f += f",afade=t=out:st={max(0.0, end - settings['fade_out']):.2f}:d={settings['fade_out']:.2f}"
+        parts.append(f + ",apad[a0]")
+        n += 1
+    for k, x in enumerate(sfx, 1):
+        args += ["-i", str(x["path"])]
+        ms = int(round(x["at"] * 1000))
+        parts.append(f"[{n}:a]aformat=channel_layouts=stereo,volume={x['volume']:.3f},adelay={ms}|{ms},apad[a{k}]")
+        n += 1
+    count = len(parts)
+    tail = ""                               # the song fades on its own; sound effects play out whole
+    labels = "".join(f"[a{k}]" for k in range(0 if song else 1, (0 if song else 1) + count))
+    if count == 1:
+        mix = f"{labels}anull{tail}[mix]"
+    else:                                   # every input is padded, so the mix never changes level; then back to 1:1
+        mix = f"{labels}amix=inputs={count}:duration=longest:dropout_transition=0,volume={count}{tail}[mix]"
+    return args + ["-filter_complex", ";".join(parts + [mix]), "-map", "0:v", "-map", "[mix]",
+                   "-c:a", "aac", "-b:a", "192k"]
+
+
+def _spot(at):
+    """[x, y] (0 to 1) when the words were dragged somewhere, else None (top, middle or bottom)."""
+    if isinstance(at, (list, tuple)) and len(at) == 2:
+        try:
+            return [max(0.0, min(1.0, float(at[0]))), max(0.0, min(1.0, float(at[1])))]
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
 # ---------- your own styles ----------
-MOVES = ("still", "push", "pull", "pan_left", "pan_right", "rise", "sink", "tilt")
+MOVES = ("still", "push", "pull", "pan_left", "pan_right", "rise", "sink", "tilt", "creep", "breathe", "sway",
+         "handheld", "drift_up", "drift_down", "push_pan", "pull_pan", "spiral", "dutch", "whip_settle")
 TEXTS = ("fade", "slam", "words", "letters", "drip", "rise", "type", "shiver", "strike", "glitch")
 GRADES = ("colour", "mono", "redonly", "cold", "warm", "blood", "drain", "bloom")
 FX = ("embers", "ash", "rain", "snow", "petals", "dust", "heartbeat", "flicker", "grain", "scanlines", "cracks",
@@ -296,12 +379,17 @@ def clean_scene(s):
         if str(s.get("words") or "").strip():
             out["words"] = str(s["words"]).strip()[:240]
         out.update(text=one(s.get("text"), TEXTS, "fade"), colour=one(s.get("colour"), COLOURS, "cream"),
-                   at=one(s.get("at"), ("top", "middle", "bottom"), "middle"))
+                   at=_spot(s.get("at")) or one(s.get("at"), ("top", "middle", "bottom"), "middle"))
+    if str(s.get("say") or "").strip():          # 19 Dec: a quote or narrated scene edited in the timeline
+        out["say"] = str(s["say"]).strip()[:400]
+        out["who"] = str(s.get("who") or "").strip()[:40]
+        if s.get("at"):
+            out["at"] = _spot(s.get("at")) or one(s.get("at"), ("top", "middle", "bottom"), "bottom")
     pos = s.get("pos")
     if isinstance(pos, (list, tuple)) and len(pos) == 2:
         out["pos"] = [max(0.0, min(1.0, float(pos[0]))), max(0.0, min(1.0, float(pos[1])))]
-    if s.get("zoom"):
-        out["zoom"] = max(1.0, min(4.0, float(s["zoom"])))
+    if s.get("zoom"):                       # the cover's zoom is its size: smaller than 1 makes it smaller
+        out["zoom"] = max(COVER_SIZES[0] if pic == "cover" else 1.0, min(4.0, float(s["zoom"])))
     for key in ("leave", "focus2"):
         if s.get(key):
             out[key] = s[key]
@@ -316,13 +404,39 @@ def still(config, spec, size=(324, 576)):
     if not path:
         raise ValueError("Add this scene's picture first.")
     back = _backdrop(spec.get("backdrop") or own_background(config, str(spec.get("layout") or "")), size)
-    pic = Picture(path, scene["focus"], size, back, face, scene.get("pic") == "cover")
-    im = pic.view(size, "still", .5, 0, 0, 0, 1.0, scene.get("pos"), scene.get("zoom", 1.0))
+    is_cover = scene.get("pic") == "cover"
+    pic = Picture(path, scene["focus"], size, back, face, is_cover, scene.get("pos"), scene.get("zoom", 1.0))
+    im = pic.view(size, "still", .5, 0, 0, 0, 1.0, None if is_cover else scene.get("pos"),
+                  1.0 if is_cover else scene.get("zoom", 1.0))
     im = grade(im, scene.get("grade"), .5)
+    last = (1.0, 1.0, *pic.cover_at) if is_cover else pic.last
+    words = None
+    said = str(spec.get("words") or "").strip()
+    look = spec.get("look") or {}
+    if scene.get("say") and look:                # 19 Dec: a quote's panel or the narrated word, where it will be
+        fonts = composer.font_files(config)
+        frame = im.convert("RGB")
+        if look.get("one_word"):
+            w = OneWord(scene["say"], fonts, look, size, scene.get("at"))
+            w.draw(frame, COLOURS["cream"], .05, 10.0, random.Random(1), 0)
+            box = w.box()
+        else:
+            w = Card(scene["say"], scene.get("who", ""), fonts, look, size, scene.get("at"))
+            w.draw(frame, COLOURS["cream"], 9.0, 10.0, random.Random(1), 0)
+            box = w.box
+        im, words = frame, [box[0] / size[0], box[1] / size[1], box[2] / size[0], box[3] / size[1]]
+        said = ""
+    if said:                                    # 18 Dec: the scene's words, where they will be, to drag
+        fonts = composer.font_files(config)
+        w = Words(said, fonts.get(scene.get("font", "heading"), fonts["heading"]), "fade",
+                  scene.get("at", "middle"), size, random.Random(1))
+        frame = im.convert("RGB")
+        w.draw(frame, COLOURS.get(scene.get("colour", "cream"), COLOURS["cream"]), 9.0, 10.0, random.Random(1), 0)
+        im, words = frame, list(w.box)
     import io
     buf = io.BytesIO()
     im.convert("RGB").save(buf, format="JPEG", quality=82)
-    return buf.getvalue(), pic.last
+    return buf.getvalue(), last, words
 
 
 def save_layout(config, data):
@@ -384,10 +498,13 @@ def _backdrop(path, size):
     return ImageOps.colorize(g, (10, 6, 8), (70, 8, 16))
 
 
+COVER_SIZES = (.4, 1.6)      # the cover's size slider: 1 = as before (70% of the height)
+
+
 class Picture:
     """One scene's picture, ready to be moved. Whole pictures sit on a soft copy of themselves; see-through art
-    sits on your background."""
-    def __init__(self, path, focus, size, backdrop, face=None, cover=False):
+    sits on your background. The cover sits where you put it (place: its centre, 0 to 1) at the size you chose."""
+    def __init__(self, path, focus, size, backdrop, face=None, cover=False, place=None, cover_size=1.0):
         W_, H_ = size
         self.cover = cover
         self.gentle = focus == "speak"
@@ -402,8 +519,16 @@ class Picture:
         if cover:                               # the whole cover, with room underneath for the call to action
             base = ImageEnhance.Brightness(backdrop.copy()).enhance(.45)
             k = min(W_ * .84 / src.width, H_ * .70 / src.height)
+            k *= max(COVER_SIZES[0], min(COVER_SIZES[1], float(cover_size or 1.0)))
             fg = src.resize((max(1, int(src.width * k)), max(1, int(src.height * k))), Image.LANCZOS)
-            base.paste(fg, ((W_ - fg.width) // 2, int(H_ * .07)), fg)
+            spot = _spot(place)
+            if spot:                            # 18 Dec: you dragged the cover here (a little may go off the edge)
+                x = int(min(max(spot[0] * W_ - fg.width / 2, -fg.width * .4), W_ - fg.width * .6))
+                y = int(min(max(spot[1] * H_ - fg.height / 2, -fg.height * .4), H_ - fg.height * .6))
+            else:
+                x, y = (W_ - fg.width) // 2, int(H_ * .07)
+            base.paste(fg, (x, y), fg)
+            self.cover_at = [(x + fg.width / 2) / W_, (y + fg.height / 2) / H_]
             self.im = base
         elif clear:
             base = backdrop.copy()
@@ -452,14 +577,49 @@ class Picture:
             cy += (.5 - e) * (.14 if move == "rise" else -.14)
         elif move == "tilt":
             z *= 1.2
+        elif move == "creep":
+            z *= 1 + .07 * p
+        elif move == "breathe":
+            z *= 1.05 + .05 * math.sin(p * math.pi * 2 * max(1, round(u / 2.5 + .5)) )
+        elif move == "sway":
+            z *= 1.16
+            cx += .06 * math.sin(p * math.pi * 2)
+        elif move == "handheld":
+            z *= 1.06
+            cx += .006 * (math.sin(u * 7.1) + math.sin(u * 12.7 + 1))
+            cy += .006 * (math.sin(u * 8.3 + 2) + math.sin(u * 13.9))
+        elif move in ("drift_up", "drift_down"):
+            z *= 1.2
+            cx += (e - .5) * .1
+            cy += (.5 - e) * (.1 if move == "drift_up" else -.1)
+        elif move == "push_pan":
+            z *= 1.12 + .16 * e
+            cx += (e - .5) * .12
+        elif move == "pull_pan":
+            z *= 1.3 - .16 * e
+            cx += (.5 - e) * .12
+        elif move == "spiral":
+            z *= 1.12 + .2 * e
+        elif move == "dutch":
+            z *= 1.2 + .08 * e
+        elif move == "whip_settle":
+            k = max(0.0, 1 - p * 3)               # a quick fling that settles in the first third
+            z *= 1.1 + .05 * k
+            cx += .18 * k * k
         if self.cover:
             z = 1.0 + .03 * (1 - e)
         box = _cover_box(self.im, cx, cy, z * extra, size, dx, dy)
         w, h = self.im.size
         self.last = ((box[2] - box[0]) / w, (box[3] - box[1]) / h, (box[0] + box[2]) / 2 / w, (box[1] + box[3]) / 2 / h)
         im = self.im.resize(size, Image.BILINEAR, box=box)
-        if move == "tilt":
-            im = im.rotate((e - .5) * 5, Image.BILINEAR, fillcolor=(0, 0, 0))
+        turn = {"tilt": (e - .5) * 5, "spiral": (e - .5) * 7, "dutch": -4 - 2 * e}.get(move)
+        if turn is not None and not self.cover:
+            im = im.rotate(turn, Image.BILINEAR, fillcolor=(0, 0, 0))
+            r = math.radians(abs(turn))             # grow it just enough to hide the empty corners
+            f = math.cos(r) + (size[1] / size[0]) * math.sin(r)
+            cw, ch = size[0] / f, size[1] / f
+            im = im.resize(size, Image.BILINEAR, box=((size[0] - cw) / 2, (size[1] - ch) / 2,
+                                                      (size[0] + cw) / 2, (size[1] + ch) / 2))
         return im
 
 
@@ -553,11 +713,18 @@ class Words:
             px *= .9
         lh = int(px * 1.22)
         block = lh * len(lines)
-        y = {"top": int(H_ * .12), "bottom": int(H_ * .80 - block)}.get(at, (H_ - block) // 2)
+        spot = _spot(at)                     # 18 Dec: [x, y] = where you dragged the words (their centre)
+        if spot:
+            y = int(min(max(spot[1] * H_ - block / 2, H_ * .02), max(H_ * .02, H_ * .98 - block)))
+        else:
+            y = {"top": int(H_ * .12), "bottom": int(H_ * .80 - block)}.get(at, (H_ - block) // 2)
         self.units, self.rows = [], []
         pad = self.pad = int(px * .35)
+        top_y, left, right = y, W_, 0
         for line in lines:
-            x = (W_ - font.getlength(line)) / 2
+            lw = font.getlength(line)
+            x = min(max(spot[0] * W_ - lw / 2, W_ * .02), max(W_ * .02, W_ * .98 - lw)) if spot else (W_ - lw) / 2
+            left, right = min(left, x), max(right, x + lw)
             self.rows.append((int(x), y + int(px * .62), int(font.getlength(line))))
             if how in ("letters", "type"):
                 parts = list(line)
@@ -583,6 +750,7 @@ class Words:
                 x += adv
             y += lh
         self.line_height, self.how = px, how
+        self.box = (left / W_, top_y / H_, right / W_, (top_y + block) / H_)    # where the words sit (0 to 1)
 
     def draw(self, frame, colour, u, length, rng, frame_no):
         W_, H_ = frame.size
@@ -637,9 +805,17 @@ class Words:
                        width=max(3, int(14 * s)))
 
 
+def _centre_y(at, default):
+    """Where words go up and down, as a share of the height: a dragged spot [x, y], or top/middle/bottom."""
+    if isinstance(at, (list, tuple)) and len(at) == 2:
+        return max(0.0, min(1.0, float(at[1])))
+    return {"top": .2, "middle": .5}.get(at, default)
+
+
 class Card:
-    """A longer piece of text on a dark panel, with the speaker's name, appearing a word at a time."""
-    def __init__(self, say, who, fonts, look, size):
+    """A longer piece of text on a dark panel, with the speaker's name, appearing a word at a time.
+    at (19 Dec): the scene's word position moves the panel up or down (it is nearly full width)."""
+    def __init__(self, say, who, fonts, look, size, at=None):
         W_, H_ = size
         s = self.s = W_ / 1080
         pause = say.split("|")
@@ -662,7 +838,8 @@ class Card:
             px *= .93
         lh, pad = int(px * 1.25), int(44 * s)
         height = lh * len(rows) + pad * 2
-        bottom = int(H_ * .80)
+        bottom = int(H_ * .80) if at in (None, "", "bottom") else int(_centre_y(at, .8) * H_ + height / 2)
+        bottom = max(height + int(110 * s), min(int(H_ * .97), bottom))     # the name tab stays on screen
         self.box = (int(W_ * .055), bottom - height, int(W_ * .945), bottom)
         self.units, count = [], 0
         y = self.box[1] + pad
@@ -719,8 +896,9 @@ class Card:
 
 class OneWord:
     """A narrated story: one large word at a time in the middle. Longer words stay a little longer."""
-    def __init__(self, say, fonts, look, size):
+    def __init__(self, say, fonts, look, size, at=None):
         self.size = size
+        self.cy = _centre_y(at, .66) if at not in (None, "", "bottom") else .66
         s = size[0] / 1080
         self.words, on = [], False
         for w in say.replace("|", " ").split():
@@ -769,7 +947,16 @@ class OneWord:
             k = 1.22 - .22 * (age / .09)
             im = im.resize((int(im.width * k), int(im.height * k)), Image.BILINEAR)
         W_, H_ = self.size
-        frame.paste(im, ((W_ - im.width) // 2, int(H_ * .66) - im.height // 2), im)
+        y = max(0, min(H_ - im.height, int(H_ * self.cy) - im.height // 2))
+        frame.paste(im, ((W_ - im.width) // 2, y), im)
+
+    def box(self):
+        """Where the largest word sits, for dragging it in the timeline."""
+        W_, H_ = self.size
+        w = max((im.width for im in self.stamps), default=0)
+        h = max((im.height for im in self.stamps), default=0)
+        y = max(0, min(H_ - h, int(H_ * self.cy) - h // 2))
+        return ((W_ - w) // 2, y, (W_ + w) // 2, y + h)
 
 
 # ---------- effects ----------
@@ -935,6 +1122,103 @@ def grade(im, how, p):
 
 
 # ---------- the video ----------
+def _slide(old, new, k, axis, size):
+    """The new picture pushes the old one out."""
+    W_, H_ = size
+    out = Image.new("RGB", size)
+    if axis == 0:
+        d = int(W_ * k)
+        out.paste(old, (-d, 0)); out.paste(new, (W_ - d, 0))
+    else:
+        d = int(H_ * k)
+        out.paste(old, (0, -d)); out.paste(new, (0, H_ - d))
+    return out
+
+
+def scene_change(kind, old, new, k, size, seed, n):
+    """Old picture -> new picture. k runs 0 to 1. Returns the frame."""
+    W_, H_ = size
+    s = W_ / 1080
+    e = k * k * (3 - 2 * k)
+    red = COLOURS["blood"]
+    if kind in ("wipe_left", "wipe_right", "wipe_up", "tear"):
+        mask = Image.new("L", size, 0)
+        d = ImageDraw.Draw(mask)
+        if kind == "wipe_up":
+            edge = int(H_ * (1 - e))
+            d.rectangle([0, edge, W_, H_], fill=255)
+            line = [(0, edge), (W_, edge)]
+        elif kind == "tear":                  # a ragged diagonal edge sweeping across
+            rnd = random.Random(seed)
+            lean = int(W_ * .5)
+            x0 = int((W_ + lean) * e) - lean
+            line = [(x0 + int(lean * y / H_) + rnd.randint(-int(26 * s), int(26 * s)), y)
+                    for y in range(0, H_ + 1, max(8, H_ // 60))]
+            d.polygon([(0, 0)] + line + [(0, H_)], fill=255)
+        else:
+            edge = int(W_ * e) if kind == "wipe_right" else int(W_ * (1 - e))
+            d.rectangle([0, 0, edge, H_] if kind == "wipe_right" else [edge, 0, W_, H_], fill=255)
+            line = [(edge, 0), (edge, H_)]
+        out = Image.composite(new, old, mask)
+        if 0 < k < 1:
+            ImageDraw.Draw(out).line(line, fill=red, width=max(3, int(10 * s)))
+        return out
+    if kind == "slide_left":
+        return _slide(old, new, e, 0, size)
+    if kind == "slide_up":
+        return _slide(old, new, e, 1, size)
+    if kind == "whip":
+        d = int(W_ * e)
+        def blurred(im, off):
+            a = Image.new("RGB", size)
+            a.paste(im, (off, 0))
+            b = Image.new("RGB", size); b.paste(im, (off - int(60 * s), 0))
+            c = Image.new("RGB", size); c.paste(im, (off + int(60 * s), 0))
+            return Image.blend(Image.blend(a, b, .33), c, .33)
+        base = Image.new("RGB", size)
+        base.paste(blurred(old, -d), (0, 0))
+        mix = blurred(new, W_ - d)
+        cover = Image.new("L", size, 0)
+        ImageDraw.Draw(cover).rectangle([max(0, W_ - d), 0, W_, H_], fill=255)
+        return Image.composite(mix, base, cover)
+    if kind == "zoom_through":
+        z = 1 + .7 * e
+        cw, ch = W_ / z, H_ / z
+        zoomed = old.resize(size, Image.BILINEAR, box=((W_ - cw) / 2, (H_ - ch) / 2, (W_ + cw) / 2, (H_ + ch) / 2))
+        inbound = new.resize(size, Image.BILINEAR, box=(0, 0, W_, H_))
+        return Image.blend(zoomed, inbound, e)
+    if kind == "iris":
+        mask = Image.new("L", size, 0)
+        r = int(math.hypot(W_, H_) / 2 * e)
+        d = ImageDraw.Draw(mask)
+        d.ellipse([W_ // 2 - r, H_ // 2 - r, W_ // 2 + r, H_ // 2 + r], fill=255)
+        out = Image.composite(new, old, mask)
+        if 0 < k < 1:
+            ImageDraw.Draw(out).ellipse([W_ // 2 - r, H_ // 2 - r, W_ // 2 + r, H_ // 2 + r], outline=red,
+                                        width=max(3, int(10 * s)))
+        return out
+    if kind == "blinds":
+        mask = Image.new("L", size, 0)
+        d = ImageDraw.Draw(mask)
+        strip = W_ // 9 + 1
+        for x in range(0, W_, strip):
+            d.rectangle([x, 0, x + int(strip * e), H_], fill=255)
+        return Image.composite(new, old, mask)
+    if kind == "smoke":
+        rnd = random.Random(seed)
+        w, h = max(2, W_ // 24), max(2, H_ // 24)
+        cloud = Image.frombytes("L", (w, h), rnd.randbytes(w * h)).resize(size, Image.BICUBIC).filter(
+            ImageFilter.GaussianBlur(10 * s))
+        lo = cloud.getextrema()
+        span = max(1, lo[1] - lo[0])
+        cut = e * 1.25 - .125
+        mask = cloud.point(lambda v: max(0, min(255, int(((cut - (v - lo[0]) / span) * 6) * 255))))
+        return Image.composite(new, old, mask)
+    if kind == "flicker_in":
+        return new if ((n * 7) % 10) < k * 10 + .5 else Image.new("RGB", size, (0, 0, 0))
+    return new
+
+
 def _entry(item):
     """A chosen picture: a path, or {path, face: [x, y] as fractions}."""
     if isinstance(item, dict):
@@ -949,6 +1233,98 @@ def _pick(scene, pictures, cover):
     if pic == "cover":
         return cover or (pictures[-1] if pictures else None)
     return pictures[int(pic) % len(pictures)] if pictures else cover
+
+
+def _data_url(im, kind="JPEG"):
+    import io
+    import base64
+    buf = io.BytesIO()
+    if kind == "JPEG":
+        im.convert("RGB").save(buf, format="JPEG", quality=80)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    im.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+LIVE_FPS = 12
+
+
+def _word_frames(sc, last, lines, cta, fonts, look, size, i):
+    """A scene's words drawn as the video draws them (effect, colour, place), 12 times a second: only the changes,
+    each cropped to where the words are. [{t, src, box}]; an empty src means no words at that moment."""
+    units = []
+    if sc.get("say") and look:
+        units.append((OneWord(sc["say"], fonts, look, size, sc.get("at")) if look.get("one_word") else
+                      Card(sc["say"], sc.get("who", ""), fonts, look, size, sc.get("at")), COLOURS["cream"]))
+    line = sc.get("line")
+    said = (sc.get("words") or "").strip() or (lines[line].strip() if line is not None and line < len(lines) else "")
+    rng = random.Random(i + 1)
+    if said:
+        units.append((Words(said, fonts.get(sc.get("font", "heading"), fonts["heading"]), sc.get("text", "fade"),
+                            sc.get("at", "middle"), size, rng), COLOURS.get(sc.get("colour", "cream"), COLOURS["cream"])))
+    if last and cta:
+        units.append((Words(cta, fonts.get("quote", fonts["heading"]), "fade", "bottom", size, rng), COLOURS["cream"]))
+    if not units:
+        return []
+    length = float(sc.get("seconds", 1.5))
+    out, before = [], None
+    for n in range(max(1, min(int(length * LIVE_FPS) + 1, 15 * LIVE_FPS))):
+        u = n / LIVE_FPS
+        over = Image.new("RGBA", size, (0, 0, 0, 0))
+        for w, colour in units:
+            w.draw(over, colour, u, length, random.Random(n), n)
+        box = over.getbbox()
+        now = (box, over.crop(box).tobytes() if box else b"")
+        if now == before:
+            continue                                     # nothing moved since the last one
+        before = now
+        out.append({"t": round(u, 3), "src": _data_url(over.crop(box), "PNG") if box else "",
+                    "box": list(box) if box else None})
+    return out
+
+
+def live_parts(config, spec, size=(360, 640)):
+    """19 Dec: the pieces the window needs to play your timeline straight away: each scene's prepared picture (as
+    the video's Picture makes it, graded), where it centres, and its words with their effect, as see-through
+    pictures 12 times a second. The window does the moving, cutting and timing itself. Heavy effects (grain, smoke,
+    rain) are left out."""
+    layout = next((d for d in load_layouts(config) if d["id"] == spec.get("layout")), {}) if spec.get("layout") else {}
+    look = layout.get("script") or {}
+    scenes = [clean_scene(x) for x in spec.get("scenes") or []]
+    if not scenes:
+        raise ValueError("Open the timeline first.")
+    pictures = [x for x in spec.get("pictures") or [] if _entry(x)[0]]
+    cover = spec.get("cover") or ""
+    back = _backdrop(spec.get("backdrop") or own_background(config, str(spec.get("layout") or "")), size)
+    fonts = composer.font_files(config)
+    lines, cta = [str(x) for x in spec.get("lines") or []], str(spec.get("cta") or "").strip()
+    images, made, out = [], {}, []
+    for i, sc in enumerate(scenes):
+        path, face = _entry(_pick(sc, pictures, cover))
+        is_cover = sc.get("pic") == "cover"
+        part = {"img": None, "focus": [.5, .5, 1.0], "gentle": False, "cover": is_cover, "frames": []}
+        if path:
+            key = (path, sc["focus"], is_cover, tuple(sc.get("pos") or ()) if is_cover else None,
+                   sc.get("zoom", 1.0) if is_cover else None, sc.get("grade"), str(face))
+            if key not in made:
+                pic = Picture(path, sc["focus"], size, back, face, is_cover, sc.get("pos") if is_cover else None,
+                              sc.get("zoom", 1.0) if is_cover else 1.0)
+                im = grade(pic.im.convert("RGB"), sc.get("grade"), .5)
+                if max(im.size) > 900:
+                    k = 900 / max(im.size)
+                    im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BILINEAR)
+                images.append(_data_url(im))
+                made[key] = (len(images) - 1, list(pic.focus or (.5, .5, 1.0)), pic.gentle)
+            part["img"], part["focus"], part["gentle"] = made[key]
+        part["frames"] = _word_frames(sc, i == len(scenes) - 1, lines, cta, fonts, look, size, i)
+        out.append(part)
+    corners = frame_corners(config, size)
+    edge = None
+    if corners is not None:
+        red = Image.new("RGBA", size, (146, 18, 16, 255))
+        red.putalpha(corners)
+        edge = _data_url(red, "PNG")
+    return {"size": list(size), "images": images, "scenes": out, "corners": edge}
 
 
 def frames(layout, plan, pictures, cover, backdrop_path, lines, cta, fonts, size, fps, check=None, corners=None):
@@ -972,9 +1348,12 @@ def frames(layout, plan, pictures, cover, backdrop_path, lines, cta, fonts, size
             if check:
                 check(i, len(plan))
             path, face = _entry(_pick(scene, pictures, cover))
-            key = (path, scene.get("focus", "full"), scene.get("pic") == "cover")
+            is_cover = scene.get("pic") == "cover"
+            key = (path, scene.get("focus", "full"), is_cover,
+                   tuple(scene.get("pos") or ()) if is_cover else None, scene.get("zoom", 1.0) if is_cover else None)
             if path and key not in cache:
-                cache[key] = Picture(path, key[1], size, back, face, key[2])
+                cache[key] = Picture(path, key[1], size, back, face, is_cover,
+                                     scene.get("pos") if is_cover else None, scene.get("zoom", 1.0) if is_cover else 1.0)
             picture = cache.get(key) if path else None
             second = None
             if "split" in scene.get("fx", []) and len(pictures) > 1:
@@ -983,8 +1362,9 @@ def frames(layout, plan, pictures, cover, backdrop_path, lines, cta, fonts, size
             words = []
             if scene.get("say"):
                 look = layout["script"]
-                words.append((OneWord(scene["say"], fonts, look, size) if look.get("one_word") else
-                              Card(scene["say"], scene.get("who", ""), fonts, look, size), COLOURS["cream"]))
+                words.append((OneWord(scene["say"], fonts, look, size, scene.get("at")) if look.get("one_word") else
+                              Card(scene["say"], scene.get("who", ""), fonts, look, size, scene.get("at")),
+                              COLOURS["cream"]))
             line = scene.get("line")
             said = (scene.get("words") or "").strip() or (
                 lines[line].strip() if line is not None and line < len(lines) else "")
@@ -1004,7 +1384,8 @@ def frames(layout, plan, pictures, cover, backdrop_path, lines, cta, fonts, size
         if enter == "zoom":
             extra = 1.35 - .35 * min(1.0, u / .35) if u < .35 else 1.0
         if picture:
-            frame = picture.view(size, scene.get("move", "push"), p, u, dx, dy, extra, scene.get("pos"), scene.get("zoom", 1.0))
+            frame = picture.view(size, scene.get("move", "push"), p, u, dx, dy, extra,
+                                 None if picture.cover else scene.get("pos"), 1.0 if picture.cover else scene.get("zoom", 1.0))
             if second:
                 half = second.view(size, scene.get("move", "push"), p, u, -dx, -dy, extra)
                 W_, H_ = size
@@ -1041,6 +1422,9 @@ def frames(layout, plan, pictures, cover, backdrop_path, lines, cta, fonts, size
             h = int(size[1] * .5 * (1 - u / .4))
             frame.paste((0, 0, 0), (0, 0, size[0], h))
             frame.paste((0, 0, 0), (0, size[1] - h, size[0], size[1]))
+        change = CHANGES.get(enter)
+        if change and u < change:
+            frame = scene_change(enter, previous if previous is not None else black, frame, u / change, size, i, n)
         if scene.get("leave") == "black" and end - t < .5:
             frame = Image.blend(black, frame, max(0.0, (end - t) / .5))
         if total - t < .3:
@@ -1064,12 +1448,13 @@ def make(config, spec, job=None, preview=False):
     audio = spec.get("audio") or ""
     start = max(0.0, float(spec.get("start") or 0))
     wanted = max(0.0, min(90.0, float(spec.get("length") or 0)))
+    song_len = wanted                                    # 19 Dec: where you ended the song
     beat = int(spec.get("beat") or 0)
     exact = beat < 0                                   # "use my timeline as arranged"
     if exact:
         wanted = 0.0
-        if spec.get("scenes") and not layout.get("script"):
-            layout = {**layout, "scenes": [clean_scene(s) for s in spec["scenes"]]}
+    if spec.get("scenes"):                     # 19 Dec: your editor's scenes and words, whichever way it's timed
+        layout = {**layout, "scenes": [clean_scene(s) for s in spec["scenes"]]}
     every = beat if (audio and beat > 0) else 0
     labels = read_labels(spec["labels"]) if spec.get("labels") and not every and not exact else None
     if spec.get("labels") and not every and not exact and not labels:
@@ -1083,7 +1468,7 @@ def make(config, spec, job=None, preview=False):
         labels = [(a - start, n) for a, n in labels if a >= start and (not wanted or a - start < wanted)]
         if not labels:
             raise ValueError("None of your labels fall in the part of the song you chose.")
-    if layout.get("script"):
+    if layout.get("script") and not spec.get("scenes"):
         told = script_scenes(layout, spec.get("lines") or [])
         ending = layout.get("scenes") or []
         if layout["script"].get("one_word") and seconds_of_sound and not labels:     # fit your narration
@@ -1119,9 +1504,8 @@ def make(config, spec, job=None, preview=False):
     folder.mkdir(parents=True, exist_ok=True)
     cmd = [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}",
            "-r", str(fps), "-i", "-"]
-    if audio:
-        cmd += ["-ss", f"{start:.3f}", "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k",
-                "-af", f"apad,afade=t=out:st={max(0, total - .4):.2f}:d=0.4"]
+    cmd += audio_args(audio, start, total, spec.get("song"), clean_sfx(spec.get("sfx")),   # 19 Dec: fades, sound effects
+                      song_len=song_len)
     cmd += ["-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
             "-movflags", "+faststart", str(out)]
 

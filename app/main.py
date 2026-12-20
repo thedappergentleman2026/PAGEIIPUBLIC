@@ -1,4 +1,4 @@
-"""Social Content App: opens the app window (Library browser + Review screen)."""
+"""Page II Public: opens the app window (Library browser + Review screen)."""
 from pathlib import Path
 import webview
 import db, workspace, logger
@@ -23,7 +23,7 @@ try:
     width, height = int(scr.width * 0.85), int(scr.height * 0.85)
 except Exception as e:
     log.error("Could not read the screen size, using defaults: %s", e)
-window = webview.create_window("Social Content App", url=str(Path(__file__).parent / "ui.html"),
+window = webview.create_window("Page II Public", url=str(Path(__file__).parent / "ui.html"),
                                js_api=api, width=width, height=height, min_size=(900, 600))
 set_window(window)
 log.info("starting window")

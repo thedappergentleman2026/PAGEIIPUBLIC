@@ -445,6 +445,21 @@ def test_the_model_is_told_names_are_only_labels(config):
     assert "Layout names are only labels" in messages[0]["content"]
 
 
+def test_the_words_must_say_the_posts_message(config):
+    """18 Dec: asked to choose again, the AI picked 'Caption this' and wrote a comment game ('What's his vibe?')
+    for a post asking readers if they'd caught up. It is now told firmly to keep the post's own message."""
+    lays = composer.load_layouts(config)
+    idea = "Catching up on The Lantern Road? How far have you gotten?"
+    messages, _ = composer.compose_turn(config, idea, lays[:3], {})
+    system, user = messages[0]["content"], messages[1]["content"]
+    assert "say what THIS post says" in system and "Never turn the post into a different game" in system
+    assert user.index(composer.MESSAGE_RULE) < user.index("Layouts:")             # right under the post idea
+    assert user.index(idea) < user.index(composer.MESSAGE_RULE)
+    messages, _ = composer.compose_turn(config, idea, lays[:3], {}, avoid={"layout": "quiz", "pictures": []})
+    assert "make it clearly different" in messages[1]["content"]
+    assert "the words still say this post's message" in messages[1]["content"]     # choose again too
+
+
 def test_recent_layouts_go_to_the_back(config):
     lays = composer.load_layouts(config)
     idea = "Chapter 10 of The Lantern Road is out: read it now"

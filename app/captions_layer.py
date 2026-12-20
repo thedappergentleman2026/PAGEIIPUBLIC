@@ -55,6 +55,14 @@ def split_rules(text):
     return "\n".join(general).strip(), {k: "\n".join(v).strip() for k, v in plat.items() if len(v) > 1}
 
 
+def platforms_with_rules(config):
+    """Platforms (lower case, e.g. 'facebook') that have their own section in your caption rules."""
+    found = set()
+    for _, t in voice_layer._read(config, "captions", FOLDER, need_type=False):
+        found |= set(split_rules(t)[1])
+    return found
+
+
 def layer(message, config, ctx):
     if ctx.get("mode") or not is_caption(message):
         return None

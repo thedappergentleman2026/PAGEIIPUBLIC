@@ -97,6 +97,8 @@ def test_make_a_post_from_a_chat_answer(page, fake_ollama, approved_images, work
     page.check("#pp-plats input[value=TikTok]")
     page.click("text=Write empty captions for ticked platforms")
     page.wait_for_function("document.querySelector('#pp-caps textarea[data-p=TikTok]').value === 'Fake answer.'", timeout=10000)
+    tiktok = fake_ollama.requests[-1]["messages"][-1]["content"]
+    assert "[Captions already written for this post]" in tiktok and "Instagram:\nFake answer." in tiktok   # told what not to repeat
     page.click("text=Suggest one image")
     page.wait_for_selector("#pp-chosen .ppimg >> text=best match", timeout=10000)
     page.click("#postpanel >> text=Save post")
@@ -163,7 +165,10 @@ def test_design_the_post_picture(page, fake_ollama, composer_library, workspace,
     page.click("[data-testid=dz-to-video]")
     page.wait_for_selector("[data-testid=vl-post] >> text=Character Reveal", timeout=10000)
     assert page.evaluate("vl.id") == "character-reveal" and page.evaluate("vl.pics.length") == 1
-    assert page.input_value("#vl-lines input[data-i='1']") == "Mira" and page.input_value("#vl-cta") == "Read ch 7"
+    page.wait_for_selector("#vl-tl:not([hidden]) .tl-clip.words")                    # 19 Dec: the plan's words, in the editor
+    assert page.evaluate("vl.tl.scenes.map(s => s.words || '')").count("Mira") == 1
+    assert page.evaluate("vl.tl.scenes[vl.tl.scenes.length - 1].words") == "Read ch 7"   # the call to action, last
+    assert page.locator("#vl-lines, #vl-cta").count() == 0
     page.click("[data-testid=vl-back-to-post]")
     page.wait_for_selector("#designer.open")
     assert page.input_value("#dz-layout") == "new-chapter"
@@ -171,11 +176,12 @@ def test_design_the_post_picture(page, fake_ollama, composer_library, workspace,
     import time
     asked = len(fake_ollama.requests)
     page.click("#dz-aibtn")
+    sent = ""                       # 19 Dec: wait for the design request itself; the post-kind request comes first
     for _ in range(150):
-        if len(fake_ollama.requests) > asked:
+        sent = "\n".join(r["messages"][-1]["content"] for r in fake_ollama.requests[asked:])
+        if "clearly different" in sent:
             break
         time.sleep(0.1)
-    sent = fake_ollama.requests[-1]["messages"][-1]["content"]
     page.wait_for_function("document.getElementById('dz-busy').style.display === 'none'", timeout=15000)
     assert "clearly different" in sent and "- new-chapter:" not in sent and "- character-reveal:" not in sent
     page.click("#dz-top >> text=Close")
@@ -327,7 +333,8 @@ def test_settings_buffer_key_and_connection(page, fake_buffer):
     assert "ends in 1234" in page.get_attribute("[data-testid=set-buffer-key]", "placeholder")
 
 
-def test_publish_a_post_as_buffer_drafts(page, fake_ollama, fake_buffer, approved_images, api, workspace):
+def test_save_and_go_to_publish_then_buffer_drafts(page, fake_ollama, fake_buffer, approved_images, api, workspace):
+    """18 Dec: publishing has its own page in the menu; the post draft only has Save and go to Publish."""
     import json
     import re
 
@@ -347,25 +354,276 @@ def test_publish_a_post_as_buffer_drafts(page, fake_ollama, fake_buffer, approve
     page.wait_for_selector(".bubble.assistant >> text=Fake answer.", timeout=10000)
     page.click("text=Make this a post")
     page.wait_for_selector("#postpanel.open")
+    assert page.locator("[data-testid=pp-pub]").count() == 0                          # no Publish in the draft
     page.check("#pp-plats input[value=YouTube]")
     page.click("text=Suggest one image")
     page.wait_for_selector("#pp-chosen .ppimg >> text=best match", timeout=10000)
-    page.click("#pp-pub summary")
+    page.click("[data-testid=pp-to-publish]")
+    page.wait_for_selector("#view-publish.active")
     page.wait_for_selector("[data-testid=pub-what-Instagram]")
     assert page.input_value("[data-testid=pub-what-Instagram]") == "pic"
-    assert page.locator("[data-pub]").count() == 1                                     # only ticked Buffer platforms
-    assert page.input_value("[data-testid=yt-title]").startswith("Write an Instagram caption")
+    assert "Video (as a Reel): 2026-12-17 120000 Character Reveal" in page.inner_text("[data-testid=pub-what-Instagram]")
+    assert page.locator("[data-pub]").count() == 1                                     # only Buffer platforms
+    assert page.input_value("[data-testid=pub-cap-Instagram]") == "Fake answer."
     assert page.input_value("[data-testid=pub-when]") == "draft"                       # the safe choice first
     page.select_option("[data-testid=pub-when]", "now")
     page.click("[data-testid=pub-send]")
     page.wait_for_selector("[data-testid=pub-status] >> text=goes live straight away")
     assert fake_buffer.posts == []                                                     # asks before posting now
     page.select_option("[data-testid=pub-when]", "draft")
+    page.fill("[data-testid=pub-cap-Instagram]", "Edited on the Publish page")
     page.click("[data-testid=pub-send]")
     page.wait_for_selector("[data-testid=pub-result-Instagram] >> text=Saved as a draft in Buffer", timeout=10000)
-    assert fake_buffer.posts[0]["text"] == "Fake answer." and fake_buffer.posts[0]["saveToDraft"] is True
+    assert fake_buffer.posts[0]["text"] == "Edited on the Publish page" and fake_buffer.posts[0]["saveToDraft"] is True
+    page.wait_for_selector("[data-testid=pb-item] >> text=sent")
+    assert len(api.posts_list()) == 1                                                  # saved once, then updated
+    assert api.post_open(api.posts_list()[0]["path"])["captions"]["Instagram"] == "Edited on the Publish page"
     page.click("[data-testid=pub-check]")
     page.wait_for_selector("[data-testid=pub-result-Instagram] >> text=Posted", timeout=8000)
+
+
+def test_publish_page_with_no_posts_and_no_key(page):
+    page.click("#tab-publish")
+    page.wait_for_selector("[data-testid=pb-list] >> text=No saved posts yet")
+    assert "No Buffer key yet" in page.inner_text("[data-testid=pb-svc-note]")
+    page.click("[data-testid=pb-svc-note] button")
+    page.wait_for_selector("#view-settings.active")
+
+
+def test_video_timeline_drag_the_cover_and_the_words(page, composer_library):
+    """18 Dec: the cover scene couldn't be moved; words could only go top, middle or bottom."""
+    page.evaluate("showTab('video')")
+    page.wait_for_selector("#vl-cards .vl-card")
+    page.select_option("#vl-cover", "Media/Book Covers/Lantern Road/lantern-road.png")
+    first = page.get_attribute("#vl-cards .vl-card >> nth=0", "data-id")
+    page.click("#vl-cards .vl-card >> nth=0")                                        # opens in the editor
+    page.wait_for_function(f"vl.tl && vl.id === '{first}'")
+    page.wait_for_selector("#vl-tl:not([hidden]) .tl-clip.pic")
+    last = page.evaluate("vl.tl.scenes.length - 1")
+    assert page.evaluate(f"vl.tl.scenes[{last}].pic") == "cover"
+    page.click(f"#vl-tl .tl-clip.pic[data-i='{last}']")
+    page.wait_for_function("vl.frame && vl.frame.cover === true")
+    assert page.inner_text("#tl-pos label").startswith("Size")
+    page.locator("[data-testid=tl-frame]").scroll_into_view_if_needed()
+    box = page.locator("[data-testid=tl-frame]").bounding_box()
+    cx, cy = box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.3
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx - 40, cy + 60, steps=5)
+    page.mouse.up()
+    pos = page.evaluate(f"vl.tl.scenes[{last}].pos")
+    assert pos and pos[0] < 0.4 and pos[1] > 0.5                                    # the cover moved left and down
+    page.fill("[data-testid=tl-words]", "Out now")
+    page.dispatch_event("[data-testid=tl-words]", "change")
+    page.wait_for_selector("[data-testid=tl-wordbox]:not([hidden])", timeout=8000)
+    page.locator("[data-testid=tl-frame]").scroll_into_view_if_needed()
+    box = page.locator("[data-testid=tl-frame]").bounding_box()
+    wb = page.locator("[data-testid=tl-wordbox]").bounding_box()
+    wx, wy = wb["x"] + wb["width"] / 2, wb["y"] + wb["height"] / 2
+    page.mouse.move(wx, wy)
+    page.mouse.down()
+    page.mouse.move(wx, box["y"] + box["height"] * 0.9, steps=5)
+    page.mouse.up()
+    at = page.evaluate(f"vl.tl.scenes[{last}].at")
+    assert isinstance(at, list) and at[1] > 0.8                                        # dragged near the bottom
+    assert page.evaluate(f"vl.tl.scenes[{last}].pos") == pos                          # the cover stayed put
+    assert page.input_value("#tl-props select[data-k=at]") == "custom"
+
+
+def test_quote_style_opens_the_timeline_from_your_lines(page, composer_library):
+    """19 Dec: every style opens in the editor; quote and talking styles start with example scenes to type over."""
+    page.evaluate("showTab('video')")
+    page.wait_for_selector("#vl-cards .vl-card[data-id=talk-sad]")
+    page.click("#vl-cards .vl-card[data-id=talk-sad]")
+    page.wait_for_function("vl.tl && vl.tl.script && vl.tl.scenes.filter(s => s.say).length === 3")
+    assert page.is_visible("[data-testid=vl-tl]") and page.locator("[data-testid=vl-script]").count() == 0
+    assert page.locator("#vl-tl .tl-clip.words").count() == 3                       # one per example line
+    assert page.is_visible("[data-testid=tl-look]") and page.locator("[data-testid=tl-save]").count() == 0
+    page.click("#vl-tl .tl-clip.pic[data-i='1']")
+    assert page.input_value("[data-testid=tl-who]") != ""                           # who says it
+    assert page.locator("#tl-props select[data-k=at]").count() == 1 and page.locator("#tl-props select[data-k=line]").count() == 0
+    page.fill("[data-testid=tl-words]", "We walk in it anyway.")
+    page.fill("[data-testid=tl-who]", "Orrin")
+    assert page.evaluate("[vl.tl.scenes[1].say, vl.tl.scenes[1].who]") == ["We walk in it anyway.", "Orrin"]
+    page.click("#vl-tl button:has-text('Add scene after')")
+    assert page.evaluate("[vl.tl.scenes[2].say, vl.tl.scenes[2].who]") == ["Your words", "Orrin"]   # another line
+    page.click("[data-testid=vl-edit]")                                             # close and open: kept
+    assert page.is_hidden("[data-testid=vl-tl]")
+    page.click("[data-testid=vl-edit]")
+    assert page.evaluate("vl.tl.scenes[1].say") == "We walk in it anyway."
+    page.click("#vl-cards .vl-card[data-id=narrated]")                              # narrated: no speaker
+    page.wait_for_function("vl.tl && vl.id === 'narrated' && vl.tl.scenes.some(s => s.say)")
+    page.click("#vl-tl .tl-clip.pic[data-i='0']")
+    assert page.locator("[data-testid=tl-who]").count() == 0
+
+
+def test_add_a_picture_from_all_my_media(page, composer_library):
+    page.evaluate("showTab('video')")
+    page.wait_for_selector("#vl-cards .vl-card")
+    assert page.input_value("#vl-kind") == "all"
+    page.wait_for_selector("[data-testid=vl-add] optgroup[label='Emblems']", state="attached")
+    groups = page.eval_on_selector_all("[data-testid=vl-add] optgroup", "g => g.map(x => x.label)")
+    assert {"Backgrounds", "Book Covers", "Characters", "Emblems", "Elements"} <= set(groups)
+    page.select_option("[data-testid=vl-add]", "Media/Emblems/House Vale/vale-crest.png")
+    assert page.evaluate("vl.pics.map(p => p.path)") == ["Media/Emblems/House Vale/vale-crest.png"]
+    page.select_option("#vl-kind", "character")                                        # one folder still works
+    page.wait_for_function("!document.querySelector('[data-testid=vl-add] optgroup')")
+
+
+def _tone(path, seconds, freq=440):
+    import subprocess
+    import pytest
+    import animate
+    try:
+        ff = animate.ffmpeg_path()
+    except Exception:
+        pytest.skip("needs ffmpeg")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency={freq}", "-t", str(seconds), str(path)],
+                   check=True)
+    return path
+
+
+def test_song_editor_start_end_fades_and_volume(page, api, workspace, monkeypatch):
+    """19 Dec: drag the song's start and end on its whole waveform; fades and volume go with the video."""
+    song = _tone(workspace / "song.wav", 20)
+
+    def pick(kind):
+        api._video_files[kind] = str(song)
+        return {"name": "song.wav"}
+    monkeypatch.setattr(api, "video_pick_file", pick)
+    page.evaluate("showTab('video')")
+    page.click("text=Choose music or sound")
+    page.wait_for_selector("[data-testid=vl-song]:not([hidden])", timeout=10000)
+    page.locator("[data-testid=vl-songwave]").scroll_into_view_if_needed()
+    box = page.locator("[data-testid=vl-songwave]").bounding_box()
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + 1, y)                                    # the start line, at 0 s
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * .25, y, steps=5)
+    page.mouse.up()
+    page.mouse.move(box["x"] + box["width"] - 1, y)                     # the end line, at 20 s
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * .75, y, steps=5)
+    page.mouse.up()
+    assert abs(float(page.input_value("#vl-start")) - 5) < .5 and abs(float(page.input_value("#vl-length")) - 10) < .5
+    page.mouse.move(box["x"] + box["width"] * .5, y)                    # between them: both move
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * .6, y, steps=5)
+    page.mouse.up()
+    assert abs(float(page.input_value("#vl-start")) - 7) < .5 and abs(float(page.input_value("#vl-length")) - 10) < .5
+    page.fill("[data-testid=vl-fadein]", "1")
+    page.fill("[data-testid=vl-fadeout]", "2")
+    page.evaluate("document.querySelector('[data-testid=vl-songvol]').value = 50")
+    assert page.evaluate("vlSongSettings()") == {"volume": .5, "fade_in": 1, "fade_out": 2}
+    page.click("text=Clear")
+    page.wait_for_selector("[data-testid=vl-song]", state="hidden", timeout=5000)   # after the app forgets the song
+
+
+def test_sound_effects_and_live_preview(page, api, composer_library, workspace, monkeypatch):
+    """19 Dec: your sound effects on the timeline, and the timeline playing in the window."""
+    _tone(workspace / "Media" / "Sound Effects" / "boom.wav", .4, 120)
+    page.evaluate("showTab('video')")
+    page.wait_for_selector("#vl-cards .vl-card")
+    first = page.get_attribute("#vl-cards .vl-card >> nth=0", "data-id")
+    page.click("#vl-cards .vl-card >> nth=0")
+    page.wait_for_function(f"vl.tl && vl.id === '{first}'")
+    page.select_option("[data-testid=vl-add]", "Media/Characters/Mira/mira-cutout.png")
+    page.select_option("#vl-cover", "Media/Book Covers/Lantern Road/lantern-road.png")
+    page.wait_for_selector("#vl-tl:not([hidden]) .tl-clip.pic")
+    page.wait_for_selector("[data-testid=tl-sfxpick] >> option[value='Media/Sound Effects/boom.wav']", state="attached")
+    page.wait_for_timeout(300)                                          # the editor settles (music, sounds)
+    rb = page.evaluate("""(() => { const r = document.querySelector('#vl-tl .tl-row.ruler'); r.scrollIntoView({block: 'center'});
+                          const b = r.getBoundingClientRect(); return {x: b.x, y: b.y}; })()""")
+    pps = page.evaluate("vl.pps")
+    page.mouse.click(rb["x"] + 70 + 2 * pps, rb["y"] + 8)              # the playhead to 2 s
+    page.wait_for_function("Math.abs(vl.playT - 2) < .2")
+    page.click("[data-testid=tl-sfxadd]")
+    assert page.locator("[data-testid=tl-sfx]").count() == 1
+    assert abs(page.evaluate("vl.sfx[0].at") - 2) < .2
+    clip = page.locator("[data-testid=tl-sfx]")
+    clip.scroll_into_view_if_needed()
+    cb = clip.bounding_box()
+    page.mouse.move(cb["x"] + 5, cb["y"] + 10)
+    page.mouse.down()
+    page.mouse.move(cb["x"] + 5 + pps, cb["y"] + 10, steps=5)          # one second later
+    page.mouse.up()
+    assert abs(page.evaluate("vl.sfx[0].at") - 3) < .25
+    page.evaluate("vlSfxSet('volume', 50)")
+    assert page.evaluate("vl.sfx[0].volume") == .5
+    # the live preview
+    page.evaluate("vlLiveSeek(0)")
+    page.click("[data-testid=tl-play]")
+    page.wait_for_function("vl.playT > .4", timeout=15000)
+    assert page.inner_text("[data-testid=tl-play]") == "Pause"
+    assert page.evaluate("live.parts.scenes.length === vl.tl.scenes.length")
+    page.click("[data-testid=tl-play]")
+    assert page.inner_text("[data-testid=tl-play]") == "Play"
+    page.evaluate("""(async () => { const t = vlLiveTimes(), i = vl.tl.scenes.findIndex(s => s.pic !== 'black');
+                                    await vlLiveSeek((t[i][0] + t[i][1]) / 2); })()""")     # a scene with a picture
+    lit = page.evaluate("""(() => { const c = document.getElementById('tl-live'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                           let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n; })()""")
+    assert lit > 0                                                       # the picture is drawn
+    assert page.inner_text("[data-testid=tl-time]").endswith(" s")
+    # the sound effect and song settings go with the made video
+    seen = {}
+    monkeypatch.setattr(api, "video_layout_start", lambda spec, preview=False: seen.update(spec) or {"id": "x"})
+    monkeypatch.setattr(api, "chat_poll", lambda job: {"done": True, "error": "", "path": "", "seconds": 0})
+    page.click("[data-testid=vl-make]")
+    page.wait_for_function("!chatBusy")
+    assert seen["sfx"] == [{"path": "Media/Sound Effects/boom.wav", "at": page.evaluate("vl.sfx[0].at"), "volume": .5}]
+    assert seen["song"] == {"volume": 1, "fade_in": 0, "fade_out": .4}
+    page.click("[data-testid=tl-sfx]")
+    page.click("[data-testid=tl-sfxdrop]")
+    assert page.locator("[data-testid=tl-sfx]").count() == 0
+    assert not page.errors
+
+
+def test_swap_to_a_picture_from_any_folder(page, composer_library):
+    """19 Dec: Swap picture only listed the layer's own folder."""
+    page.click("nav >> text=Designer")
+    page.wait_for_function("document.getElementById('dz-img').src.startsWith('data:image/jpeg')", timeout=10000)
+    i = page.evaluate("D.sizes[dzSz].layers.findIndex(l => l.type === 'image' && l.kind === 'character')")
+    assert i >= 0
+    page.evaluate(f"dzSelect({i})")
+    page.click("#dz-props >> text=Swap picture")
+    page.wait_for_selector("#dz-pick.open")
+    assert page.get_attribute("[data-testid=dz-pickfolders] button[data-k=character]", "aria-pressed") == "true"
+    page.click("[data-testid=dz-pickfolders] button[data-k=background]")             # another folder
+    page.wait_for_selector("#dz-pickgrid[data-kind=background]")
+    names = page.eval_on_selector_all("#dz-pickgrid .card > div", "d => d.map(x => x.textContent)")
+    assert "river-night.png" in names
+    page.click("[data-testid=dz-pickfolders] button[data-k=all]")                    # every folder
+    page.wait_for_selector("#dz-pickgrid[data-kind=all]")
+    names = page.eval_on_selector_all("#dz-pickgrid .card > div", "d => d.map(x => x.textContent)")
+    assert "river-night.png" in names and "lantern-road.png" in names and "mira-cutout.png" in names
+    page.click("#dz-pickgrid .card:has-text('river-night.png')")
+    page.wait_for_selector("#dz-pick:not(.open)", state="attached")
+    l = page.evaluate(f"D.sizes[dzSz].layers[{i}]")
+    assert (l.get("src") or page.evaluate(f"D.picks[{l.get('slot')!r}]")) == "Media/Backgrounds/river-night.png"
+
+
+def test_new_blank_layout_built_and_saved(page, composer_library, workspace):
+    """20 Dec: start a layout from a plain black canvas, build it, save it as your own."""
+    page.click("nav >> text=Designer")
+    page.wait_for_function("document.getElementById('dz-img').src.startsWith('data:image/jpeg')", timeout=10000)
+    page.click("[data-testid=dz-blank]")
+    page.wait_for_function("D.layout === 'blank' && D.sizes['4:5'].layers.length === 0")
+    assert page.input_value("#dz-layout") == "blank"
+    page.click("[data-testid=dz-background]")                                       # adds a background
+    page.wait_for_selector("#dz-pickgrid[data-kind=background]")
+    page.click("#dz-pickgrid .card >> nth=0")
+    page.wait_for_function("D.sizes['4:5'].layers.length === 1 && D.sizes['4:5'].layers[0].kind === 'background'")
+    page.click("button[onclick='dzAddText()']")
+    page.wait_for_function("D.sizes['4:5'].layers.some(l => l.type === 'text')")
+    page.click("button[onclick='dzShowSaveLayout()']")
+    page.fill("#dz-lname", "My blank start")
+    page.fill("#dz-lwhen", "Any announcement")
+    page.click("#dz-savelayout button.primary")
+    page.wait_for_function("D.layout === 'own-my-blank-start'")
+    assert page.input_value("#dz-layout") == "own-my-blank-start"
+    assert (workspace / "Branding" / "Layouts" / "My blank start.json").is_file()
+    assert not page.errors
 
 
 def test_change_background_and_textured_lettering_in_designer(page, composer_library):
