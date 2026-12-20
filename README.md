@@ -387,6 +387,6 @@ One-time setup: `pip install -r requirements-dev.txt` then `python -m playwright
 
 
 ## Licence
-Page II Public is copyright (c) 2026 TheDapperGentleman, under the PolyForm Noncommercial License 1.0.0 with one extra
+Page II Public is copyright (c) 2026 TheDapperGentleman, under the MIT License with the Commons Clause, plus one extra
 permission: you may use it to make, promote and sell your own books and creative work. You may not sell the app itself,
-or a changed version of it. The details are in `LICENSE`.
+or a changed version of it. That makes it source-available rather than open source. The details are in `LICENSE`.
