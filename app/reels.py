@@ -64,6 +64,9 @@ def load_layouts(config):
             try:
                 d = json.loads(f.read_text(encoding="utf-8-sig"))
                 if d.get("scenes") or d.get("script"):
+                    for sc in d.get("scenes") or []:          # 21 Dec: old one-menu effects -> effect + look
+                        if isinstance(sc, dict) and ("text" in sc or "look" in sc):
+                            sc["text"], sc["look"] = word_effect(sc)
                     out[d.get("id") or f.stem] = {**d, "id": d.get("id") or f.stem}
             except (OSError, ValueError):
                 continue
@@ -356,10 +359,30 @@ def _spot(at):
 # ---------- your own styles ----------
 MOVES = ("still", "push", "pull", "pan_left", "pan_right", "rise", "sink", "tilt", "creep", "breathe", "sway",
          "handheld", "drift_up", "drift_down", "push_pan", "pull_pan", "spiral", "dutch", "whip_settle")
-TEXTS = ("fade", "slam", "words", "letters", "drip", "rise", "type", "shiver", "strike", "glitch")
+TEXTS = ("fade", "slam", "words", "letters", "rise", "type")          # Word effect: how the words appear
+LOOKS = ("plain", "drip", "shiver", "glitch", "strike")                 # Word look (21 Dec): how they look once shown
+OLD_TEXTS = {"drip": ("slam", "drip"), "shiver": ("fade", "shiver"), "glitch": ("fade", "glitch"),
+             "strike": ("fade", "strike")}                              # one menu before 21 Dec -> (effect, look)
+
+
+def word_effect(s):
+    """21 Dec: a scene's (Word effect, Word look). Scenes saved with the old one menu look the same as before."""
+    text, look = s.get("text"), s.get("look")
+    if text in OLD_TEXTS:
+        text, old = OLD_TEXTS[text]
+        look = look if look in LOOKS and look != "plain" else old
+    return (text if text in TEXTS else "fade"), (look if look in LOOKS else "plain")
 GRADES = ("colour", "mono", "redonly", "cold", "warm", "blood", "drain", "bloom")
 FX = ("embers", "ash", "rain", "snow", "petals", "dust", "heartbeat", "flicker", "grain", "scanlines", "cracks",
       "claws", "spotlight", "glitch", "ghost", "rays", "drips", "bars", "split")
+
+
+def word_speed(value):
+    """20 Dec: how fast a scene's words come in: 0.5 (half speed) to 2 (double speed); 1 is the effect's own pace."""
+    try:
+        return max(.5, min(2.0, float(value or 1)))
+    except (TypeError, ValueError):
+        return 1.0
 
 
 def clean_scene(s):
@@ -378,8 +401,10 @@ def clean_scene(s):
             out["line"] = max(0, min(11, int(s["line"])))
         if str(s.get("words") or "").strip():
             out["words"] = str(s["words"]).strip()[:240]
-        out.update(text=one(s.get("text"), TEXTS, "fade"), colour=one(s.get("colour"), COLOURS, "cream"),
-                   at=_spot(s.get("at")) or one(s.get("at"), ("top", "middle", "bottom"), "middle"))
+        text, look = word_effect(s)
+        out.update(text=text, look=look, colour=one(s.get("colour"), COLOURS, "cream"),
+                   at=_spot(s.get("at")) or one(s.get("at"), ("top", "middle", "bottom"), "middle"),
+                   speed=word_speed(s.get("speed")))
     if str(s.get("say") or "").strip():          # 19 Dec: a quote or narrated scene edited in the timeline
         out["say"] = str(s["say"]).strip()[:400]
         out["who"] = str(s.get("who") or "").strip()[:40]
@@ -701,10 +726,13 @@ def _wrap(text, font, width):
 
 class Words:
     """A line of words laid out once; each unit (the lot, a word, or a letter) keeps its own small mask."""
-    def __init__(self, text, fontfile, how, at, size, rng):
+    def __init__(self, text, fontfile, how, at, size, rng, speed=1.0, look="plain"):
         W_, H_ = size
+        self.speed = word_speed(speed)                 # 20 Dec: the scene's Word speed slider
+        how, look = word_effect({"text": how, "look": look})     # 21 Dec: how they appear + how they look
+        self.look = look
         s = W_ / 1080
-        px = (215 if how in ("drip", "slam") else 150) * s if len(text) < 40 else 110 * s
+        px = (215 if how == "slam" or look == "drip" else 150) * s if len(text) < 40 else 110 * s
         while True:
             font = _font(fontfile, px)
             lines = _wrap(text, font, W_ * .84)
@@ -728,7 +756,7 @@ class Words:
             self.rows.append((int(x), y + int(px * .62), int(font.getlength(line))))
             if how in ("letters", "type"):
                 parts = list(line)
-            elif how in ("words", "slam", "drip"):
+            elif how in ("words", "slam"):
                 parts = re.split(r"(\s+)", line)
             else:
                 parts = [line]
@@ -738,7 +766,7 @@ class Words:
                     m = Image.new("L", (int(adv) + pad * 2, int(px * 1.5) + pad * 2), 0)
                     ImageDraw.Draw(m).text((pad, pad), part, font=font, fill=255)
                     drips = []
-                    if how == "drip":
+                    if look == "drip":
                         box = m.getbbox()
                         cols = list(range(box[0], box[2])) if box else []
                         for c in rng.sample(cols, min(len(cols), 7)):
@@ -755,8 +783,8 @@ class Words:
     def draw(self, frame, colour, u, length, rng, frame_no):
         W_, H_ = frame.size
         s = W_ / 1080
-        how, n = self.how, len(self.units)
-        step = {"words": .34, "slam": .28, "drip": .42, "letters": .08, "type": .06}.get(how, 0)
+        how, look, n = self.how, self.look, len(self.units)
+        step = {"words": .34, "slam": .42 if look == "drip" else .28, "letters": .08, "type": .06}.get(how, 0) / self.speed
         if step and n > 1:
             step = min(step, max(.01, (length - .5) / n))
         alpha_all = min(1.0, max(0.0, (length - u) / .25))
@@ -764,17 +792,18 @@ class Words:
             age = u - i * step - .08
             if age < 0:
                 continue
+            age *= self.speed                          # fades, rises, slams and drips run faster or slower too
             a, mask, sh, px, py = alpha_all, m, shadow, x, y
-            if how in ("fade", "rise", "strike", "shiver", "glitch"):
+            if how in ("fade", "rise"):
                 a *= min(1.0, age / .5)
             if how == "rise":
                 py += int((1 - min(1.0, age / .7)) ** 2 * 140 * s)
-            if how == "shiver":
+            if look == "shiver":
                 px += rng.randint(-int(5 * s) - 1, int(5 * s) + 1)
                 py += rng.randint(-int(5 * s) - 1, int(5 * s) + 1)
-            if how == "glitch" and rng.random() < .22:
+            if look == "glitch" and rng.random() < .22:
                 px += rng.choice((-1, 1)) * int(rng.uniform(15, 60) * s)
-            if how in ("slam", "drip") and age < .2:
+            if how == "slam" and age < .2:
                 k = 1 + .5 * (1 - age / .2)
                 size = (int(m.width * k), int(m.height * k))
                 mask, sh = m.resize(size, Image.BILINEAR), shadow.resize(size, Image.BILINEAR)
@@ -787,7 +816,7 @@ class Words:
                 tall.paste(mask, (0, 0))
                 d = ImageDraw.Draw(tall)
                 for c, bottom, long, r in drips:
-                    l = long * min(1.0, (age - .2) / 1.6) ** .7
+                    l = long * max(0.0, min(1.0, (age - .2) / 1.6)) ** .7
                     if l > 3:
                         d.line([(c, bottom), (c, bottom + l)], fill=255, width=int(r))
                         d.ellipse([c - r, bottom + l - r, c + r, bottom + l + r], fill=255)
@@ -797,7 +826,7 @@ class Words:
             frame.paste((0, 0, 0), (px, py), sh if a >= 1 else sh.point(lambda v: int(v * a)))
             ink = _ink(colour, mask.size, self.pad + int(self.line_height * .2), int(self.line_height * .8))
             frame.paste(ink, (px, py), mask if a >= 1 else mask.point(lambda v: int(v * a)))
-        if how == "strike" and u > length * .55:
+        if look == "strike" and u > length * .55:
             k = min(1.0, (u - length * .55) / .25)
             d = ImageDraw.Draw(frame)
             for x, y, w in self.rows:
@@ -1261,7 +1290,8 @@ def _word_frames(sc, last, lines, cta, fonts, look, size, i):
     rng = random.Random(i + 1)
     if said:
         units.append((Words(said, fonts.get(sc.get("font", "heading"), fonts["heading"]), sc.get("text", "fade"),
-                            sc.get("at", "middle"), size, rng), COLOURS.get(sc.get("colour", "cream"), COLOURS["cream"])))
+                            sc.get("at", "middle"), size, rng, sc.get("speed", 1.0), sc.get("look", "plain")),
+                       COLOURS.get(sc.get("colour", "cream"), COLOURS["cream"])))
     if last and cta:
         units.append((Words(cta, fonts.get("quote", fonts["heading"]), "fade", "bottom", size, rng), COLOURS["cream"]))
     if not units:
@@ -1370,7 +1400,8 @@ def frames(layout, plan, pictures, cover, backdrop_path, lines, cta, fonts, size
                 lines[line].strip() if line is not None and line < len(lines) else "")
             if said:
                 words.append((Words(said, fonts.get(scene.get("font", "heading"), fonts["heading"]),
-                                    scene.get("text", "fade"), scene.get("at", "middle"), size, rng),
+                                    scene.get("text", "fade"), scene.get("at", "middle"), size, rng,
+                                    scene.get("speed", 1.0), scene.get("look", "plain")),
                               COLOURS.get(scene.get("colour", "cream"), COLOURS["cream"])))
             if i == len(plan) - 1 and cta.strip():
                 words.append((Words(cta.strip(), fonts.get("quote", fonts["heading"]), "fade", "bottom", size, rng),

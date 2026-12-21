@@ -2037,7 +2037,8 @@ const VL_CHOICES = {
   enter: [["cut","Cut"],["flash","White flash"],["redflash","Red flash"],["fade","Melt in"],["black","From black"],["glitch","Glitch"],["shake","Shake"],["zoom","Punch zoom"],["blink","Blink open"],["wipe_left","Wipe left"],["wipe_right","Wipe right"],["wipe_up","Wipe up"],["slide_left","Slide left"],["slide_up","Slide up"],["whip","Whip pan"],["zoom_through","Zoom through"],["iris","Circle open"],["blinds","Blinds"],["tear","Torn edge"],["smoke","Smoke"],["flicker_in","Flicker in"]],
   focus: [["full","Whole picture"],["fill","Fill the screen"],["face","Face"],["speak","Face, room for words"],["top","Top"],["middle","Middle"],["bottom","Bottom"],["left","Left"],["right","Right"]],
   grade: [["colour","As drawn"],["mono","Black and white"],["redonly","Only red"],["cold","Cold"],["warm","Warm"],["blood","Blood"],["drain","Colour drains"],["bloom","Colour returns"]],
-  text: [["fade","Fade"],["slam","Slam"],["words","Word by word"],["letters","Letter by letter"],["drip","Dripping"],["rise","Float up"],["type","Typed"],["shiver","Shiver"],["strike","Struck through"],["glitch","Glitch"]],
+  text: [["fade","Fade"],["slam","Slam"],["words","Word by word"],["letters","Letter by letter"],["rise","Float up"],["type","Typed"]],
+  look: [["plain","Plain"],["drip","Dripping"],["shiver","Shiver"],["glitch","Glitch"],["strike","Struck through"]],
   colour: [["cream","Cream"],["blood","Red"],["gold","Gold"],["white","White"]],
   accent: [["gold","Gold"],["blood","Red"],["white","White"],["cream","Cream"]],
   at: [["top","Top"],["middle","Middle"],["bottom","Bottom"],["custom","Where you dragged them"]],
@@ -2046,6 +2047,11 @@ const VL_CHOICES = {
   per_word: [["0.28","Quick"],["0.36","Normal"],["0.45","Slow"]]
 };
 const VL_FX = ["embers","ash","rain","snow","petals","dust","rays","spotlight","heartbeat","flicker","grain","scanlines","glitch","ghost","cracks","claws","drips","bars","split"];
+const VL_OLD_TEXT = {drip: ["slam", "drip"], shiver: ["fade", "shiver"], glitch: ["fade", "glitch"], strike: ["fade", "strike"]};
+function vlWordFx(s) {                 // 21 Dec: the old one menu -> Word effect + Word look (looks the same as before)
+  if (s && VL_OLD_TEXT[s.text]) { const [t, l] = VL_OLD_TEXT[s.text]; s.text = t; if (!s.look || s.look === "plain") s.look = l; }
+  return s;
+}
 function vlSelect(kind, value, attrs, label) {
   const rows = VL_CHOICES[kind], v = String(value === undefined || value === null ? rows[0][0] : value);
   const all = rows.some(r => r[0] === v) ? rows : [...rows, [v, v]];
@@ -2075,8 +2081,9 @@ function vlEditDraw() {
     ${vlFxBoxes(k.fx, 'data-look="1"')}</div>`;
   const scenes = d.scenes.map((s, i) => {
     const at = kind => `data-i="${i}" data-k="${kind}" onchange="vlSet(this)"`;
+    vlWordFx(s);
     const words = s.line === undefined || s.line === null ? "" :
-      vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("colour", s.colour, at("colour"), "Word colour") + vlSelect("at", s.at || "middle", at("at"), "Word position");
+      vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("look", s.look || "plain", at("look"), "Word look") + vlSelect("colour", s.colour, at("colour"), "Word colour") + vlSelect("at", s.at || "middle", at("at"), "Word position");
     return `<div class="vl-scene"><b style="width:100%">${k ? "Ending" : "Scene " + (i + 1)}</b>
       <label>Seconds<input class="txt" type="number" min="0.3" max="15" step="0.1" value="${s.seconds || 1.5}" ${at("seconds")}></label>
       ${vlSelect("pic", s.pic, at("pic"), "Picture")}${vlSelect("focus", s.focus, at("focus"), "Framing")}${vlSelect("move", s.move, at("move"), "Movement")}
@@ -2617,13 +2624,16 @@ function vlTlDraw() {
 function vlTlProps() {
   const el = document.getElementById("tl-props"), s = vl.tl.scenes[vl.tlSel], layout0 = vl.list.find(l => l.id === vl.id) || {hints: []};
   if (!el) return;
+  vlWordFx(s);
   if (!s) { el.innerHTML = '<div class="muted">Click a clip to change it. Drag its right edge to make it longer or shorter. Drag the clip to move it.</div>'; return; }
   const at = k => `data-k="${k}" onchange="vlTlSet(this)"`;
   const shown = s.say || s.words || "";
   const talk = "say" in s && vl.list.some(l => l.id === vl.id && !l.one_word);
   const words = !shown ? "" : s.say ? (talk ? `<label>Who says it<input class="txt" maxlength="40" data-testid="tl-who" value="${esc(s.who || "")}" placeholder="Leave empty for a quote" oninput="vl.tl.scenes[vl.tlSel].who = this.value.trim()"></label>` : "") + vlSelect("at", Array.isArray(s.at) ? "custom" : (s.at || "bottom"), at("at"), "Word position") :
-    vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("colour", s.colour, at("colour"), "Word colour") +
-    vlSelect("at", Array.isArray(s.at) ? "custom" : (s.at || "middle"), at("at"), "Word position");
+    vlSelect("text", s.text, at("text"), "Word effect") + vlSelect("look", s.look || "plain", at("look"), "Word look") +
+    vlSelect("colour", s.colour, at("colour"), "Word colour") +
+    vlSelect("at", Array.isArray(s.at) ? "custom" : (s.at || "middle"), at("at"), "Word position") +
+    `<label title="How fast the words come in: left is slower, right is faster">Word speed <input type="range" min="0.5" max="2" step="0.1" value="${s.speed || 1}" data-testid="tl-speed" ${at("speed")} oninput="this.nextElementSibling.textContent = vlSpeedName(this.value)"> <span data-testid="tl-speed-v">${vlSpeedName(s.speed || 1)}</span></label>`;
   const cover = s.pic === "cover";
   el.innerHTML = `<div class="vl-scene"><b style="width:100%">Scene ${vl.tlSel + 1}</b>
     <label style="width:100%">Words in this scene (type your own; leave empty for none)<textarea rows="2" data-testid="tl-words" placeholder="${esc(s.hint ? "For example: " + s.hint : "")}" oninput="vlTlWords(this)" onchange="setTimeout(vlTlDraw, 300)">${esc(shown)}</textarea></label>
@@ -2703,8 +2713,13 @@ function vlTlSet(el) {
   if (k === "seconds") s.seconds = Math.max(.3, Math.min(15, Number(el.value) || 1.5));
   else if (k === "pic") { s.pic = isNaN(el.value) ? el.value : Number(el.value); delete s.pos; delete s.zoom; }
   else if (k === "at") { if (el.value !== "custom") s.at = el.value; else if (!Array.isArray(s.at)) s.at = [.5, .5]; }
+  else if (k === "speed") s.speed = Math.max(.5, Math.min(2, Number(el.value) || 1));
   else s[k] = el.value;
   vlTlDraw();
+}
+function vlSpeedName(v) {              // 20 Dec: the Word speed slider's label
+  v = Number(v) || 1;
+  return Math.abs(v - 1) < .05 ? "normal" : (v < 1 ? "slower" : "faster") + ` (${Math.round(v * 10) / 10}×)`;
 }
 function vlTlWords(el) {
   const s = vl.tl.scenes[vl.tlSel], v = el.value.trim();

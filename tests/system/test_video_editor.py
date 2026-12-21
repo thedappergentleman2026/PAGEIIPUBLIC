@@ -152,6 +152,46 @@ def test_live_preview_shows_the_real_word_effect(api, composer_library):
     assert len(drip) > len(fade) and [f["src"] for f in drip] != [f["src"] for f in fade]
 
 
+def test_word_look_is_separate_from_how_words_appear(api, composer_library):
+    """21 Dec: Word effect (how the words appear) and Word look (Dripping, Shiver, Glitch, Struck through) are two
+    choices, so typed words can drip. Scenes saved with the old one menu look the same as before."""
+    assert reels.clean_scene({"words": "x", "text": "type", "look": "drip"})[("text")] == "type"
+    assert reels.clean_scene({"words": "x", "text": "type", "look": "drip"})["look"] == "drip"
+    for old, new in {"drip": ("slam", "drip"), "shiver": ("fade", "shiver"), "glitch": ("fade", "glitch"),
+                     "strike": ("fade", "strike")}.items():
+        c = reels.clean_scene({"words": "x", "text": old})
+        assert (c["text"], c["look"]) == new
+    c = reels.clean_scene({"words": "x", "text": "nope", "look": "nope"})
+    assert (c["text"], c["look"]) == ("fade", "plain")
+    hq = [sc for sc in api.video_layout_get("horror-quote")["scenes"] if "text" in sc]
+    assert hq and all(sc["text"] in reels.TEXTS and sc["look"] in reels.LOOKS for sc in hq)
+    assert any(sc["look"] == "drip" and sc["text"] == "slam" for sc in hq)          # the style still drips
+    pics = [{"path": "Media/Characters/Mira/mira-cutout.png", "face": None}]
+    def frames(text, look):
+        sc = [{"pic": 0, "seconds": 2.5, "words": "Have you started reading?", "text": text, "look": look}]
+        return api.video_live({"layout": "horror-quote", "scenes": sc, "pictures": pics, "cover": "", "backdrop": ""})["scenes"][0]["frames"]
+    typed, typed_drip = frames("type", "plain"), frames("type", "drip")
+    assert [f["src"] for f in typed_drip] != [f["src"] for f in typed]             # the drips show
+    low = lambda fr: max(f["box"][3] for f in fr if f.get("box"))                 # the lowest ink
+    assert low(typed_drip) > low(typed)                                             # they run down below the words
+    old = frames("drip", "plain")                                                   # saved before 21 Dec
+    assert [f["src"] for f in old] == [f["src"] for f in frames("slam", "drip")]
+
+
+def test_word_speed_slider_makes_words_come_in_slower_or_faster(api, composer_library):
+    """20 Dec: each scene's Word speed (half to double) changes how fast its words come in, in the live preview and so
+    in the made video, which draws them the same way."""
+    pics = [{"path": "Media/Characters/Mira/mira-cutout.png", "face": None}]
+    def last_word_in(speed):
+        sc = [{"pic": 0, "seconds": 4.0, "words": "one two three four five", "text": "words", "speed": speed}]
+        fr = api.video_live({"layout": "horror-quote", "scenes": sc, "pictures": pics, "cover": "", "backdrop": ""})
+        return max(f["t"] for f in fr["scenes"][0]["frames"] if f["src"] and f["t"] < 3.5)
+    assert last_word_in(.5) > last_word_in(1) + .5 > last_word_in(2) + .8
+    assert reels.clean_scene({"words": "x", "speed": 9})["speed"] == 2.0          # kept between half and double
+    assert reels.clean_scene({"words": "x", "speed": "fast"})["speed"] == 1.0
+    assert "speed" not in reels.clean_scene({"pic": 0})                           # no words, no speed
+
+
 def test_live_preview_quote_and_narrated_words(api, composer_library):
     pics = [{"path": "Media/Characters/Mira/mira-cutout.png", "face": None}]
     told = api.video_script_scenes("quote-sad", ["The rain never stops."])["scenes"]

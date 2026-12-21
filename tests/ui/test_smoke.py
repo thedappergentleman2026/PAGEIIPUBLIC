@@ -428,6 +428,16 @@ def test_video_timeline_drag_the_cover_and_the_words(page, composer_library):
     assert isinstance(at, list) and at[1] > 0.8                                        # dragged near the bottom
     assert page.evaluate(f"vl.tl.scenes[{last}].pos") == pos                          # the cover stayed put
     assert page.input_value("#tl-props select[data-k=at]") == "custom"
+    page.locator("[data-testid=tl-speed]").scroll_into_view_if_needed()                # 20 Dec: Word speed
+    assert page.inner_text("[data-testid=tl-speed-v]") == "normal"
+    page.eval_on_selector("[data-testid=tl-speed]", "e => { e.value = '1.5'; e.dispatchEvent(new Event('input'));"
+                                                    " e.dispatchEvent(new Event('change')); }")
+    assert page.evaluate(f"vl.tl.scenes[{last}].speed") == 1.5
+    page.wait_for_function("document.querySelector('[data-testid=tl-speed-v]').textContent.startsWith('faster')")
+    assert page.input_value("#tl-props select[data-k=look]") == "plain"              # 21 Dec: Word look
+    page.select_option("#tl-props select[data-k=look]", "drip")
+    assert page.evaluate(f"vl.tl.scenes[{last}].look") == "drip"
+    assert "drip" not in page.eval_on_selector_all("#tl-props select[data-k=text] option", "o => o.map(x => x.value)")
 
 
 def test_quote_style_opens_the_timeline_from_your_lines(page, composer_library):
@@ -621,7 +631,7 @@ def test_new_blank_layout_built_and_saved(page, composer_library, workspace):
     page.fill("#dz-lwhen", "Any announcement")
     page.click("#dz-savelayout button.primary")
     page.wait_for_function("D.layout === 'own-my-blank-start'")
-    assert page.input_value("#dz-layout") == "own-my-blank-start"
+    page.wait_for_function("document.getElementById('dz-layout').value === 'own-my-blank-start'")   # set after the list reloads
     assert (workspace / "Branding" / "Layouts" / "My blank start.json").is_file()
     assert not page.errors
 
