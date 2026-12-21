@@ -276,6 +276,30 @@ def test_settings_model_picker(page):
     page.wait_for_selector("[data-testid=set-model-status] >> text=In use: other-model:7b")
 
 
+def test_settings_online_ai_service(page, fake_ai):
+    """21 Dec: choose ChatGPT, Claude or Gemini, paste its key, pick a model."""
+    page.click("#tab-settings")
+    page.wait_for_function("document.getElementById('set-ai-service').options.length === 4")
+    assert page.input_value("[data-testid=set-ai-service]") == "ollama"
+    assert page.locator("#set-ai-keyrow").is_hidden()
+    assert "nothing leaves your computer" in page.inner_text("[data-testid=set-ai-service-note]")
+    page.select_option("[data-testid=set-ai-service]", "anthropic")
+    page.wait_for_selector("#set-ai-keyrow", state="visible")
+    assert "charges for what you use" in page.inner_text("[data-testid=set-ai-service-note]")
+    page.wait_for_function("document.getElementById('set-model-status').textContent.includes('No key for Claude')")
+    page.fill("[data-testid=set-ai-key]", "sk-anthropic-secret-1234")
+    page.click("[data-testid=set-ai-key-save]")
+    page.wait_for_function("document.getElementById('set-model').options.length === 1")
+    assert "ends in 1234" in page.get_attribute("[data-testid=set-ai-key]", "placeholder")
+    assert page.input_value("[data-testid=set-ai-key]") == ""                     # the key isn't shown again
+    page.click("[data-testid=set-model-use]")
+    page.wait_for_function("document.getElementById('set-model-status').textContent === 'In use: claude-fake'")
+    page.select_option("[data-testid=set-ai-service]", "ollama")                  # back to Local
+    page.wait_for_function("document.getElementById('set-model').options.length === 2")
+    assert page.locator("#set-ai-keyrow").is_hidden()
+    assert not page.errors
+
+
 def test_settings_ai_settings(page):
     page.click("#tab-settings")
     page.wait_for_selector("[data-testid=set-chat_temperature]")

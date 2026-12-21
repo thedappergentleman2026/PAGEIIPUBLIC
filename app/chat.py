@@ -8,7 +8,7 @@ import socket
 import threading
 from urllib.parse import urlsplit
 import requests
-import logger, kb_layer, voice_layer, captions_layer, post_memory, tease, workshop, ai_settings
+import logger, kb_layer, voice_layer, captions_layer, post_memory, tease, workshop, ai_settings, ai_client
 
 log = logging.getLogger("app")
 WORDS_TO_TOKENS = 1.7        # measured: 600 words = 1017 tokens
@@ -137,8 +137,39 @@ def hang_up(job):
         pass
 
 
+def _run_online(job, config, messages):
+    """21 Dec: the same, with ChatGPT, Claude or Gemini (Settings > AI model). Stop hangs up the same way."""
+    info = job["info"]
+    held = []
+
+    def register(c):
+        held.append(c)
+        with _lines_lock:
+            _lines[id(job)] = c
+    try:
+        temp = info["temperature"] if "temperature" in info else ai_settings.get(config, "chat_temperature")
+        _, resp = ai_client.open_stream(config, messages, info["n_pred"], temp, register=register,
+                                        cancelled=lambda: job.get("cancel"))
+        ai_client.read_stream(config, resp, job, cancelled=lambda: job.get("cancel"))
+    except Exception as e:
+        if not job.get("cancel"):
+            log.exception("Chat failed (%s)", ai_client.name(config))
+            job["error"] = str(e) if isinstance(e, ai_client.AIError) else f"{e} (see logs/errors.txt)"
+    finally:
+        with _lines_lock:
+            _lines.pop(id(job), None)
+        for c in held:
+            try:
+                c.close()
+            except OSError:
+                pass
+        job["done"] = True
+
+
 def run_chat(job, config, messages):
     """Runs in a background thread; the window polls `job` to show the text as it arrives."""
+    if not ai_client.local(config):
+        return _run_online(job, config, messages)
     info = job["info"]
     conn = None
     try:
@@ -185,6 +216,8 @@ def run_chat(job, config, messages):
 
 
 def unload_model(config):
+    if not ai_client.local(config):
+        return True                          # online services have nothing loaded on this computer
     try:
         requests.post(config["ollama_url"] + "/api/chat",
                       json={"model": config["model"], "messages": [], "keep_alive": 0}, timeout=60)

@@ -26,6 +26,7 @@ on their own computer (nothing is sent to the internet, except posts you publish
   `hf.co/bartowski/Qwen_Qwen3.5-9B-GGUF:Q4_K_M` (about 6 GB; change `model` in `user\config.json` for another one).
   Only one model runs at a time
 - Optional: a free Buffer account (buffer.com) to publish from the app
+- Optional, instead of Ollama: an API key for ChatGPT, Claude or Gemini (paid by use; see Settings below)
 
 ## Getting started
 1. Download this folder and double-click `Start App.bat`. The first time, it checks for Python, pip, the app's packages
@@ -219,7 +220,15 @@ An approved `## Personality` section is attached with the overview whenever a ch
 - The designer ignores colours and fonts in a draft, so until you approve them it uses the app's own
 
 ## Settings (under Set up)
-- **AI model**: the models Ollama has on this computer (name, size). Pick one and press **Use this model**: it is saved in
+- **AI service**: **Local** (Ollama on this computer: free, nothing leaves the computer, slow without a
+  graphics card) or online: **ChatGPT** (OpenAI), **Claude** (Anthropic) or **Gemini** (Google). Online is much faster,
+  but the service charges for what you use (an API key is separate from a ChatGPT, Claude or Gemini subscription), it
+  needs the internet, and your notes, chapters and pictures are sent to that company. Paste the service's key and press
+  **Save key**: it is kept only in `user\config.json` (`openai_api_key`, `anthropic_api_key`, `gemini_api_key`), never in
+  GitHub or the logs, and only the last 4 characters are shown again. The model list then shows the chat models your key
+  can use; pick one that can read pictures. Leaving Local unloads its model. The app uses the chosen service for
+  everything (chat, captions, workshops, picture descriptions, designs)
+- **AI model**: Local: the models Ollama has on this computer (name, size). Online: the models your key can use. Pick one and press **Use this model**: it is saved in
   `user\config.json` (`model`) and used for everything from then on; the old one is unloaded first. **Refresh** re-reads
   the list after `ollama pull <name>`. If Ollama isn't running, or the saved model isn't on this computer, it says so.
   The model needs to read pictures for the picture descriptions

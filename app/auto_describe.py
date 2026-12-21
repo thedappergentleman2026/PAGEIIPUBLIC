@@ -11,6 +11,7 @@ import requests
 
 import db
 import describe_assets
+import ai_client
 
 log = logging.getLogger("app")
 WAIT = 2          # seconds between checks while another AI job runs
@@ -114,6 +115,9 @@ class Describer:
             except requests.ConnectionError:
                 self.state["error"] = ("Ollama isn't answering, so new pictures weren't described. "
                                        "Start Ollama, then press Rescan.")
+                return None, ""
+            except ai_client.AIError as e:             # 21 Dec: an online AI service refused or couldn't be reached
+                self.state["error"] = f"New pictures weren't described. {e}"
                 return None, ""
             except requests.HTTPError as e:
                 error = str(e)

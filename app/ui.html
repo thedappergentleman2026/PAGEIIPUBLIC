@@ -50,6 +50,7 @@
   .toolbar { display: flex; gap: 8px; align-items: center; padding: 10px 18px; flex-wrap: wrap; }
   .muted { color: var(--mute); font-size: 14px; }
   .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .row[hidden] { display: none; }                       /* 21 Dec: the AI key box stays hidden for Local */
   select, input.txt, .field { background: var(--bg); border: 1px solid var(--edge); border-radius: 2px; padding: 6px; font-size: 15px; }
   select { flex: 1; }
   input:disabled { opacity: .5; }
@@ -458,7 +459,11 @@
     <div id="settingsview" data-testid="settingsview">
     <div class="setbox">
       <h3>AI model</h3>
-      <p class="muted">The models Ollama has on this computer. The app uses one model for everything (chat, captions, picture
+      <div class="row"><label>AI service <select id="set-ai-service" data-testid="set-ai-service" aria-label="AI service" onchange="setAiService()"></select></label></div>
+      <p class="muted" id="set-ai-service-note" data-testid="set-ai-service-note"></p>
+      <div class="row" id="set-ai-keyrow" hidden><input id="set-ai-key" type="password" class="txt" autocomplete="off" spellcheck="false" data-testid="set-ai-key" aria-label="API key" placeholder="Paste your key">
+        <button type="button" class="primary" data-testid="set-ai-key-save" onclick="saveAiKey()">Save key</button></div>
+      <p class="muted" id="set-model-note" data-testid="set-model-note">The models Ollama has on this computer. The app uses one model for everything (chat, captions, picture
         descriptions and designs), so pick one that can read pictures. To add a model: in PowerShell, <code>ollama pull &lt;name&gt;</code>, then Refresh.</p>
       <div class="row"><select id="set-model" data-testid="set-model" aria-label="AI model"></select>
         <button type="button" class="primary" data-testid="set-model-use" onclick="setModel()">Use this model</button>
@@ -676,7 +681,7 @@ function showTab(name) {
   if (name === "layouts") { loadGallery(); }
   if (name === "video") { vlLoad(); }
   if (name === "publish") { loadPublish(); }
-  if (name === "settings") { loadSettings(); loadAiSettings(); loadBuffer(); }
+  if (name === "settings") { loadAiService(); loadSettings(); loadAiSettings(); loadBuffer(); }
   if (name === "chat" || name === "workshops") placeChat(name);
   if (name === "workshops") loadWsFile();
 }
@@ -1402,16 +1407,54 @@ function spoilerToggle(el) {
 /* ---------- drafts to check ---------- */
 let drafts = [];
 /* ---------- Settings: AI model ---------- */
+/* 21 Dec: which AI the app uses: Local (Ollama), ChatGPT, Claude or Gemini */
+let aiSvc = null;
+const AI_COMPANY = {openai: "OpenAI", anthropic: "Anthropic", gemini: "Google"};
+async function loadAiService() {
+  const r = await safe(() => api().ai_service_get()); if (!r) return;
+  aiSvc = r;
+  const sel = document.getElementById("set-ai-service");
+  sel.innerHTML = r.providers.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  sel.value = r.provider; showAiService();
+}
+function showAiService() {
+  if (!aiSvc) return;
+  const p = aiSvc.providers.find(x => x.id === aiSvc.provider) || aiSvc.providers[0], who = AI_COMPANY[p.id];
+  document.getElementById("set-ai-service-note").innerHTML = p.online
+    ? `Runs online: much faster, but ${who} charges for what you use (an API key is separate from a subscription), it needs the internet, and your notes, chapters and pictures are sent to ${who}. Make a key at ${esc(p.keys_at)} and paste it here. It is kept only on this computer (user\\config.json): never in GitHub or the app's logs. Don't paste it in chats or emails.`
+    : "Runs on this computer with Ollama: free, and nothing leaves your computer, but slow without a graphics card.";
+  document.getElementById("set-ai-keyrow").hidden = !p.online;
+  const k = document.getElementById("set-ai-key"); k.value = "";
+  k.placeholder = p.has_key ? `Key saved${p.ends ? " (ends in " + p.ends + ")" : ""}: paste a new one to replace it` : `Paste your ${who || ""} key`;
+  document.getElementById("set-model-note").innerHTML = p.online
+    ? "The models your key can use. The app uses one model for everything (chat, captions, picture descriptions and designs), so pick one that can read pictures."
+    : "The models Ollama has on this computer. The app uses one model for everything (chat, captions, picture descriptions and designs), so pick one that can read pictures. To add a model: in PowerShell, <code>ollama pull &lt;name&gt;</code>, then Refresh.";
+}
+async function setAiService() {
+  const sel = document.getElementById("set-ai-service"), v = sel.value;
+  const r = await safe(() => api().ai_service_set(v));
+  if (!r) { sel.value = aiSvc ? aiSvc.provider : "ollama"; return; }
+  aiSvc = r; showAiService(); loadSettings();
+}
+async function saveAiKey() {
+  const k = document.getElementById("set-ai-key").value.trim();
+  if (!k) { toast("Paste the key first."); return; }
+  const r = await safe(() => api().ai_key_save(aiSvc.provider, k)); if (!r) return;
+  aiSvc = r; showAiService(); toast("Key saved"); loadSettings();
+}
 async function loadSettings() {
   const st = document.getElementById("set-model-status"), sel = document.getElementById("set-model");
-  st.textContent = "Asking Ollama for its models...";
+  const who = aiSvc && aiSvc.provider !== "ollama" ? (aiSvc.providers.find(x => x.id === aiSvc.provider) || {}).name : "Ollama";
+  st.textContent = `Asking ${who} for its models...`;
   const r = await safe(() => api().models_list());
   if (!r) return;
-  sel.innerHTML = r.models.map(m => `<option value="${esc(m.name)}">${esc(m.name)}${m.params ? " (" + esc(m.params) + ")" : ""}${m.size_gb ? ", " + m.size_gb + " GB" : ""}</option>`).join("");
+  sel.innerHTML = r.models.map(m => `<option value="${esc(m.name)}">${esc(m.label || m.name)}${m.params ? " (" + esc(m.params) + ")" : ""}${m.size_gb ? ", " + m.size_gb + " GB" : ""}</option>`).join("");
   if (!r.ok) { st.textContent = r.error; return; }
-  if (!r.models.length) { st.textContent = "Ollama has no models yet. In PowerShell: ollama pull <name>, then Refresh."; return; }
+  if (!r.models.length) { st.textContent = r.provider && r.provider !== "ollama" ? "Your key can't use any chat models yet." : "Ollama has no models yet. In PowerShell: ollama pull <name>, then Refresh."; return; }
   if (r.installed) { sel.value = r.current; st.textContent = "In use: " + r.current; }
-  else st.textContent = `The model in your settings (${r.current || "none"}) is not on this computer: pick one and press Use this model.`;
+  else st.textContent = r.provider && r.provider !== "ollama"
+    ? (r.current ? `${r.current} isn't offered with this key: pick one and press Use this model.` : "No model chosen yet: pick one and press Use this model.")
+    : `The model in your settings (${r.current || "none"}) is not on this computer: pick one and press Use this model.`;
 }
 async function loadBuffer() {
   const r = await safe(() => api().buffer_settings()); if (!r) return;

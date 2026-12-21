@@ -224,6 +224,120 @@ def fake_ollama(_ollama_server):
     return _ollama_server
 
 
+class FakeAI:
+    """21 Dec: one local HTTP server that answers like ChatGPT (/openai), Claude (/anthropic) and Gemini (/gemini), so
+    tests never reach the real services. reply: function(body) -> text chunks. requests: (path, headers, body).
+    status: answer every call with it (e.g. 401). refuse_temperature: answer 400 once to a request with temperature."""
+
+    def __init__(self):
+        self.reset()
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, data, kind="application/json"):
+                raw = data if isinstance(data, bytes) else json.dumps(data).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self):
+                svc = self.path.split("/")[1]
+                fake.requests.append((self.path, dict(self.headers), None))
+                if fake.status != 200:
+                    return self._send(fake.status, {"error": {"message": "fake refusal"}})
+                if svc == "openai":
+                    ids = ["gpt-fake", "gpt-fake-mini", "text-embedding-3-small", "tts-1", "whisper-1", "dall-e-3"]
+                    return self._send(200, {"data": [{"id": i} for i in ids]})
+                if svc == "gemini":
+                    ids = ["models/gemini-fake-flash", "models/text-embedding-004", "models/gemini-fake-tts"]
+                    return self._send(200, {"data": [{"id": i} for i in ids]})
+                return self._send(200, {"data": [{"id": "claude-fake", "display_name": "Claude Fake", "max_tokens": 4096}]})
+
+            def do_POST(self):
+                import time
+                svc = self.path.split("/")[1]
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fake.requests.append((self.path, dict(self.headers), body))
+                if fake.status != 200:
+                    return self._send(fake.status, {"error": {"message": "fake refusal"}})
+                if fake.refuse_temperature and "temperature" in body:
+                    fake.refuse_temperature = False
+                    return self._send(400, {"error": {"message": "Unsupported value: 'temperature' does not support 0.7"}})
+                chunks = fake.reply(body)
+                if not body.get("stream"):
+                    if svc == "anthropic":
+                        return self._send(200, {"content": [{"type": "thinking", "thinking": "hmm"},
+                                                            {"type": "text", "text": "".join(chunks)}]})
+                    return self._send(200, {"choices": [{"message": {"content": "".join(chunks)}}]})
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                try:
+                    def out(data, event=None):
+                        if fake.delay:
+                            time.sleep(fake.delay)
+                        self.wfile.write(((f"event: {event}\n" if event else "") + f"data: {json.dumps(data)}\n\n").encode())
+                        self.wfile.flush()
+                    if svc == "anthropic":
+                        out({"type": "message_start", "message": {"usage": {"input_tokens": 12}}}, "message_start")
+                        out({"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "hmm"}},
+                            "content_block_delta")
+                        for c in chunks:
+                            out({"type": "content_block_delta", "delta": {"type": "text_delta", "text": c}},
+                                "content_block_delta")
+                        out({"type": "message_delta", "delta": {"stop_reason": fake.stop}, "usage": {"output_tokens": 5}},
+                            "message_delta")
+                        out({"type": "message_stop"}, "message_stop")
+                    else:
+                        for c in chunks:
+                            out({"choices": [{"delta": {"content": c}, "finish_reason": None}]})
+                        out({"choices": [{"delta": {}, "finish_reason": "length" if fake.stop == "max_tokens" else "stop"}]})
+                        out({"choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 5}})
+                        self.wfile.write(b"data: [DONE]\n\n")
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                self.close_connection = True
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def reset(self):
+        self.requests = []
+        self.reply = lambda body: ["Online ", "answer."]
+        self.status = 200
+        self.refuse_temperature = False
+        self.delay = 0.0
+        self.stop = "end_turn"
+
+    def posts(self, svc=None):
+        return [r for r in self.requests if r[2] is not None and (svc is None or r[0].startswith("/" + svc))]
+
+
+@pytest.fixture(scope="session")
+def _ai_server():
+    f = FakeAI()
+    yield f
+    f.server.shutdown()
+
+
+@pytest.fixture
+def fake_ai(_ai_server, config):
+    """The fake ChatGPT, Claude and Gemini, with the app pointed at them (no keys saved yet)."""
+    _ai_server.reset()
+    for svc in ("openai", "anthropic", "gemini"):
+        config[f"{svc}_url"] = f"{_ai_server.url}/{svc}"
+    return _ai_server
+
+
 class FakeBuffer:
     """Local HTTP server that answers like Buffer's API (GraphQL at /graphql, uploads at /uploads), so tests never post.
     channels: what Buffer has connected. requests: (path, headers, body) of every request, newest last.

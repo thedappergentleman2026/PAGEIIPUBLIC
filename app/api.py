@@ -16,6 +16,7 @@ import db
 import workspace
 import search
 import ai_settings
+import ai_client
 import chat
 import spoilers
 import workshop
@@ -514,8 +515,56 @@ class Api:
 
     # ---------- Settings: AI model ----------
     @logged
+    def ai_service_get(self):
+        """21 Dec: which AI the app uses (Local, ChatGPT, Claude or Gemini) and, for each online one, whether a key is
+        saved (the key itself never goes back to the window)."""
+        out = []
+        for pid, p in ai_client.PROVIDERS.items():
+            k = ai_client.key(self._config, pid) if pid != "ollama" else ""
+            out.append({"id": pid, "name": p["name"], "online": pid != "ollama", "keys_at": p.get("keys_at", ""),
+                        "has_key": bool(k), "ends": k[-4:] if len(k) > 8 else "",
+                        "model": ai_client.model(self._config, pid)})
+        return {"provider": ai_client.provider(self._config), "providers": out}
+
+    @logged
+    def ai_service_set(self, provider):
+        """Use this AI from now on. Leaving Local unloads its model, so the computer's memory is free again."""
+        self._check_free()
+        if provider not in ai_client.PROVIDERS:
+            raise ValueError("Pick Local, ChatGPT, Claude or Gemini.")
+        if provider != ai_client.provider(self._config):
+            if ai_client.local(self._config):
+                try:
+                    chat.unload_model(self._config)
+                except Exception:
+                    log.warning("Could not unload the local model", exc_info=True)
+            db.save_settings(self._config, {"ai_provider": provider})
+        return self.ai_service_get()
+
+    def ai_key_save(self, provider, key):
+        """Not @logged on purpose: the key must never be written to the log."""
+        log.info("ai_key_save for %s (key not logged)", provider)
+        if provider not in ai_client.ONLINE:
+            raise ValueError("Only ChatGPT, Claude and Gemini need a key.")
+        key = (key or "").strip()
+        if not key or any(ch.isspace() for ch in key):
+            raise ValueError("The key is empty or has a space in it. Copy it again.")
+        db.save_settings(self._config, {f"{provider}_api_key": key})
+        return self.ai_service_get()
+
+    @logged
     def models_list(self):
-        """The models Ollama has on this computer, and the one the app uses."""
+        """The models the chosen AI offers, and the one the app uses. Local: the models Ollama has on this computer."""
+        if not ai_client.local(self._config):
+            p = ai_client.provider(self._config)
+            current = ai_client.model(self._config, p)
+            r = ai_client.check(self._config, p)
+            if not r["ok"]:
+                return {"ok": False, "provider": p, "url": ai_client.name(self._config, p), "current": current,
+                        "models": [], "error": r["error"]}
+            models = [{"name": m["name"], "label": m["label"], "size_gb": 0, "params": ""} for m in r["models"]]
+            return {"ok": True, "provider": p, "url": ai_client.name(self._config, p), "current": current,
+                    "models": models, "installed": any(m["name"] == current for m in models)}
         url = self._config.get("ollama_url", "http://localhost:11434")
         current = self._config.get("model", "")
         try:
@@ -526,16 +575,29 @@ class Api:
                       for m in r.json().get("models", []) if m.get("name") or m.get("model")]
         except Exception as e:
             log.warning("Ollama model list failed: %s", e)
-            return {"ok": False, "url": url, "current": current, "models": [],
+            return {"ok": False, "provider": "ollama", "url": url, "current": current, "models": [],
                     "error": f"Ollama isn't answering at {url}. Start Ollama (Start menu), then press Refresh."}
         models.sort(key=lambda m: m["name"].lower())
-        return {"ok": True, "url": url, "current": current, "models": models,
+        return {"ok": True, "provider": "ollama", "url": url, "current": current, "models": models,
                 "installed": any(m["name"] == current for m in models)}
 
     @logged
     def model_set(self, name):
-        """Use this model from now on (saved in config.json). The model in use is unloaded first."""
+        """Use this model from now on (saved in config.json). Local: the model in use is unloaded first."""
         self._check_free()
+        if not ai_client.local(self._config):
+            p = ai_client.provider(self._config)
+            r = ai_client.check(self._config, p)
+            if not r["ok"]:
+                raise ValueError(r["error"])
+            found = next((m for m in r["models"] if m["name"] == name), None)
+            if not found:
+                raise ValueError(f"'{name}' is not one of the models {ai_client.name(self._config, p)} offers. Press Refresh.")
+            changes = {f"{p}_model": name}
+            if p == "anthropic":
+                changes["anthropic_max_tokens"] = found.get("max_tokens") or 0
+            db.save_settings(self._config, changes)
+            return {"ok": True, "model": name}
         listed = self.models_list()
         if not listed["ok"]:
             raise ValueError(listed["error"])

@@ -1286,15 +1286,19 @@ def ask_kind(config, text):
     """One short model call: {"type", "mood"} or None when it fails or cannot be read. 40 tokens, temperature 0."""
     import chat
     import requests
+    import ai_client
+    messages = [{"role": "system", "content": KIND_SYSTEM},
+                {"role": "user", "content": " ".join((text or "").split()[:160])}]
     try:
-        payload = {"model": config["model"], "stream": False, "think": False,
-                   "keep_alive": config.get("chat_keep_alive", "10m"),
-                   "messages": [{"role": "system", "content": KIND_SYSTEM},
-                                {"role": "user", "content": " ".join((text or "").split()[:160])}],
-                   "options": ai_settings.model_options(config, 40, ai_settings.get(config, "compose_num_ctx"), 0)}   # same memory size as the design call, so the model is not reloaded
-        r = requests.post(config["ollama_url"].rstrip("/") + "/api/chat", json=payload, timeout=(15, 180))
-        r.raise_for_status()
-        raw = (r.json().get("message") or {}).get("content", "")
+        if ai_client.local(config):
+            payload = {"model": config["model"], "stream": False, "think": False,
+                       "keep_alive": config.get("chat_keep_alive", "10m"), "messages": messages,
+                       "options": ai_settings.model_options(config, 40, ai_settings.get(config, "compose_num_ctx"), 0)}   # same memory size as the design call, so the model is not reloaded
+            r = requests.post(config["ollama_url"].rstrip("/") + "/api/chat", json=payload, timeout=(15, 180))
+            r.raise_for_status()
+            raw = (r.json().get("message") or {}).get("content", "")
+        else:                                        # 21 Dec: ChatGPT, Claude or Gemini (Settings > AI model)
+            raw = ai_client.ask(config, messages, 40, 0)
         m = re.search(r"\{.*?\}", raw, re.S)
         d = json.loads(m.group(0)) if m else {}
     except Exception as e:
